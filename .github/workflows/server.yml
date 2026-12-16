@@ -3,6 +3,9 @@ name: Server image
 # Builds the server (server/) as a Docker image for x86_64 and ARM64 on native
 # runners, then publishes one multi-arch image to ghcr.io/<owner>/nexdesk-server.
 # Pull requests only build; pushes and tags also publish.
+# No Docker layer cache: the Dockerfile copies all of server/ before compiling, so any change
+# to server/ rebuilds everything anyway, and the cache only took space from the client's
+# Rust caches (the repository has a 10 GB cache limit).
 
 on:
   push:
@@ -73,8 +76,6 @@ jobs:
         with:
           context: server
           platforms: ${{ matrix.platform }}
-          cache-from: type=gha,scope=server-${{ matrix.slug }}
-          cache-to: type=gha,mode=max,scope=server-${{ matrix.slug }}
           outputs: ${{ env.PUBLISH == 'true' && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', env.IMAGE) || 'type=cacheonly' }}
 
       - name: Export digest
