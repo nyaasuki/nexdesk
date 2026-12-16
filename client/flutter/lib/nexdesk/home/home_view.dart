@@ -202,12 +202,19 @@ class NxHomeView extends StatefulWidget {
   /// Shown above the device list, e.g. install or permission notices.
   final Widget? notices;
 
+  /// Another page (server admin) shown in place of the devices, with the
+  /// header and dock kept. [onDevices] goes back to the devices.
+  final Widget? page;
+  final VoidCallback? onDevices;
+
   const NxHomeView({
     super.key,
     required this.data,
     required this.text,
     required this.on,
     this.notices,
+    this.page,
+    this.onDevices,
   });
 
   @override
@@ -274,7 +281,8 @@ class _NxHomeViewState extends State<NxHomeView> {
   void _submitSearch(String text) {
     final q = text.trim();
     if (q.isEmpty) return;
-    final hits = _allDevices.where(_matches).where((d) => d.canConnect).toList();
+    final hits =
+        _allDevices.where(_matches).where((d) => d.canConnect).toList();
     if (hits.length == 1) {
       widget.on.onConnect(hits.first);
     } else {
@@ -297,6 +305,9 @@ class _NxHomeViewState extends State<NxHomeView> {
             _searchFocus.requestFocus(),
         const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
             _searchFocus.requestFocus(),
+        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () {
+          if (widget.page != null) widget.onDevices?.call();
+        },
         const SingleActivator(LogicalKeyboardKey.digit2, control: true):
             widget.on.onAssist,
         if (widget.data.isAdmin)
@@ -314,27 +325,30 @@ class _NxHomeViewState extends State<NxHomeView> {
               Column(
                 children: [
                   _header(context, groups.length),
-                  Expanded(
-                    child: ListView(
-                      controller: _scroll,
-                      padding: const EdgeInsets.fromLTRB(40, 28, 40, 120),
-                      children: [
-                        if (widget.notices != null) widget.notices!,
-                        _titleRow(context, on, all.length - on),
-                        if (widget.data.recent.isNotEmpty &&
-                            _search.text.isEmpty) ...[
-                          const SizedBox(height: 28),
-                          _sectionTitle(context, Icons.schedule, t.recent),
-                          const SizedBox(height: 12),
-                          _cards(context, widget.data.recent),
+                  if (widget.page != null)
+                    Expanded(child: widget.page!)
+                  else
+                    Expanded(
+                      child: ListView(
+                        controller: _scroll,
+                        padding: const EdgeInsets.fromLTRB(40, 28, 40, 120),
+                        children: [
+                          if (widget.notices != null) widget.notices!,
+                          _titleRow(context, on, all.length - on),
+                          if (widget.data.recent.isNotEmpty &&
+                              _search.text.isEmpty) ...[
+                            const SizedBox(height: 28),
+                            _sectionTitle(context, Icons.schedule, t.recent),
+                            const SizedBox(height: 12),
+                            _cards(context, widget.data.recent),
+                          ],
+                          for (final g in groups) ...[
+                            const SizedBox(height: 32),
+                            _group(context, g),
+                          ],
                         ],
-                        for (final g in groups) ...[
-                          const SizedBox(height: 32),
-                          _group(context, g),
-                        ],
-                      ],
+                      ),
                     ),
-                  ),
                 ],
               ),
               Positioned(
@@ -366,8 +380,8 @@ class _NxHomeViewState extends State<NxHomeView> {
     return Container(
       height: 60,
       padding: const EdgeInsets.fromLTRB(20, 0, 24, 0),
-      decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: c.border))),
+      decoration:
+          BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
       child: Row(
         children: [
           const NxWordmark(),
@@ -392,8 +406,7 @@ class _NxHomeViewState extends State<NxHomeView> {
                     child: Text('${t.all} · $total', style: nxText(context))),
                 for (final g in widget.data.groups)
                   PopupMenuItem<String?>(
-                      value: g.id,
-                      child: Text(g.name, style: nxText(context))),
+                      value: g.id, child: Text(g.name, style: nxText(context))),
               ],
               child: _OutlineBox(
                 height: 34,
@@ -404,8 +417,8 @@ class _NxHomeViewState extends State<NxHomeView> {
                       style: nxText(context, size: 13.5, color: c.muted)),
                   const SizedBox(width: 6),
                   Text(current,
-                      style: nxText(context,
-                          size: 13.5, weight: FontWeight.w500)),
+                      style:
+                          nxText(context, size: 13.5, weight: FontWeight.w500)),
                   const SizedBox(width: 6),
                   Icon(Icons.keyboard_arrow_down, size: 16, color: c.muted),
                 ]),
@@ -483,8 +496,8 @@ class _NxHomeViewState extends State<NxHomeView> {
                         color: c.soft,
                         border: Border.all(color: c.border)),
                     child: Text(widget.data.avatarText,
-                        style: nxText(context,
-                            size: 13, weight: FontWeight.w600)),
+                        style:
+                            nxText(context, size: 13, weight: FontWeight.w600)),
                   ),
                 ),
               ),
@@ -542,8 +555,7 @@ class _NxHomeViewState extends State<NxHomeView> {
             Row(mainAxisSize: MainAxisSize.min, children: [
               const NxStatusDot(NxStatus.online),
               const SizedBox(width: 6),
-              Text(summary,
-                  style: nxText(context, size: 14, color: c.muted)),
+              Text(summary, style: nxText(context, size: 14, color: c.muted)),
             ]),
           ],
         ),
@@ -736,8 +748,8 @@ class _NxHomeViewState extends State<NxHomeView> {
           for (final d in devices)
             SizedBox(
                 width: w,
-                child: NxDeviceCard(
-                    device: d, text: widget.text, on: widget.on)),
+                child:
+                    NxDeviceCard(device: d, text: widget.text, on: widget.on)),
         ],
       );
     });
@@ -748,7 +760,8 @@ class _NxHomeViewState extends State<NxHomeView> {
     final t = widget.text;
     Widget head(String s, {TextAlign align = TextAlign.left}) => Text(s,
         textAlign: align,
-        style: nxText(context, size: 13, weight: FontWeight.w500, color: c.muted));
+        style:
+            nxText(context, size: 13, weight: FontWeight.w500, color: c.muted));
     return NxCard(
       padding: EdgeInsets.zero,
       child: Column(
@@ -780,17 +793,34 @@ class _NxHomeViewState extends State<NxHomeView> {
     final c = NxColors.of(context);
     final t = widget.text;
     final items = [
-      (Icons.desktop_windows_outlined, t.dockDevices, 'Ctrl 1', true, () {
-        _scroll.animateTo(0,
-            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
-      }),
-      (Icons.support_outlined, t.dockAssist, 'Ctrl 2', false, widget.on.onAssist),
+      (
+        Icons.desktop_windows_outlined,
+        t.dockDevices,
+        'Ctrl 1',
+        widget.page == null,
+        () {
+          if (widget.page != null) {
+            widget.onDevices?.call();
+          } else if (_scroll.hasClients) {
+            _scroll.animateTo(0,
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOut);
+          }
+        }
+      ),
+      (
+        Icons.support_outlined,
+        t.dockAssist,
+        'Ctrl 2',
+        false,
+        widget.on.onAssist
+      ),
       if (widget.data.isAdmin)
         (
           Icons.verified_user_outlined,
           t.dockAdmin,
           'Ctrl 3',
-          false,
+          widget.page != null,
           widget.on.onAdmin
         ),
       (Icons.tune, t.dockSettings, 'Ctrl ,', false, widget.on.onSettings),
@@ -1014,8 +1044,7 @@ class _NxDeviceCardState extends State<NxDeviceCard> {
                                   _OverlayButton(
                                       icon: Icons.folder_outlined,
                                       tooltip: t.fileTransfer,
-                                      onTap: () =>
-                                          widget.on.onFileTransfer(d)),
+                                      onTap: () => widget.on.onFileTransfer(d)),
                                 ],
                               ),
                             ),
@@ -1046,8 +1075,8 @@ class _NxDeviceCardState extends State<NxDeviceCard> {
                                   .join(' · '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: nxText(context,
-                                  size: 12.5, color: c.muted)),
+                              style:
+                                  nxText(context, size: 12.5, color: c.muted)),
                         ],
                       ),
                     ),
@@ -1128,14 +1157,14 @@ class NxStatusBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: c.border),
         boxShadow: const [
-          BoxShadow(color: Color(0x1F09090B), blurRadius: 2, offset: Offset(0, 1))
+          BoxShadow(
+              color: Color(0x1F09090B), blurRadius: 2, offset: Offset(0, 1))
         ],
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         NxStatusDot(status),
         const SizedBox(width: 6),
-        Text(label,
-            style: nxText(context, size: 12, weight: FontWeight.w500)),
+        Text(label, style: nxText(context, size: 12, weight: FontWeight.w500)),
       ]),
     );
   }
@@ -1196,7 +1225,8 @@ class _TableRowState extends State<_TableRow> {
           Expanded(
               flex: 16,
               child: Text(d.id,
-                  style: nxText(context, size: 12.5, mono: true, color: c.muted))),
+                  style:
+                      nxText(context, size: 12.5, mono: true, color: c.muted))),
           Expanded(
               flex: 22,
               child: Text(d.meta,

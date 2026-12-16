@@ -189,7 +189,8 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
           await nxLogin(info, username, password);
           break;
         case _AuthMode.setup:
-          await nxSetup(info, code, username, password, _displayName.text.trim());
+          await nxSetup(
+              info, code, username, password, _displayName.text.trim());
           break;
         case _AuthMode.register:
           await nxRegister(
@@ -244,8 +245,8 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 72, 24, 40),
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                    maxWidth: _step == _Step.choose ? 640 : 440),
+                constraints:
+                    BoxConstraints(maxWidth: _step == _Step.choose ? 640 : 440),
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 160),
                   child: KeyedSubtree(
@@ -373,7 +374,8 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
           NxButton(
               label: nxT('ob_continue'),
               loading: _busy,
-              onPressed: showInsecure && !_insecureAccepted ? null : _checkServer),
+              onPressed:
+                  showInsecure && !_insecureAccepted ? null : _checkServer),
         ]),
       ],
     );
@@ -559,7 +561,8 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
             style: nxText(context, size: 13, color: c.muted)),
         _gap(24),
         _buttons([
-          NxButton(label: nxT('ob_done'), loading: _busy, onPressed: _submitLan),
+          NxButton(
+              label: nxT('ob_done'), loading: _busy, onPressed: _submitLan),
         ]),
       ],
     );
@@ -622,7 +625,8 @@ class _OptionTileState extends State<_OptionTile> {
                 Text(widget.description,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: nxText(context, size: 13, color: c.muted, height: 1.4)),
+                    style:
+                        nxText(context, size: 13, color: c.muted, height: 1.4)),
               ],
             ),
           ),

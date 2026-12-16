@@ -18,6 +18,7 @@ import '../onboarding_page.dart';
 import '../server_api.dart';
 import '../strings.dart';
 import '../theme.dart';
+import 'admin_page.dart';
 import 'home_strings.dart';
 import 'home_view.dart';
 
@@ -53,6 +54,9 @@ class _NxHomePageState extends State<NxHomePage> {
 
   /// Showing the add-server / sign-in flow instead of the home page.
   bool _adding = false;
+
+  /// Showing the server admin page instead of the devices.
+  bool _admin = false;
   String _addAddress = '';
 
   String t(String key, [List<Object> args = const []]) =>
@@ -118,10 +122,8 @@ class _NxHomePageState extends State<NxHomePage> {
   void _tick() {
     _ticks++;
     _refresh();
-    final ids = gFFI.recentPeersModel.peers
-        .take(_kRecentMax)
-        .map((p) => p.id)
-        .toList();
+    final ids =
+        gFFI.recentPeersModel.peers.take(_kRecentMax).map((p) => p.id).toList();
     if (ids.isNotEmpty && _host.isNotEmpty) bind.queryOnlines(ids: ids);
     if (_ticks % 4 == 0) bind.mainDiscover();
   }
@@ -405,7 +407,7 @@ class _NxHomePageState extends State<NxHomePage> {
     final ctrl = TextEditingController(text: initial);
     return showDialog<String>(
       context: context,
-      builder: (context) => _NxDialog(
+      builder: (context) => NxDialog(
         title: title,
         actions: [
           NxButton(
@@ -436,7 +438,7 @@ class _NxHomePageState extends State<NxHomePage> {
         final model = gFFI.serverModel;
         final idLabel = _host.isEmpty ? t('assist.ip') : t('assist.id');
         final idValue = _host.isEmpty ? _myIps.join('  ') : _spaced(_myId);
-        return _NxDialog(
+        return NxDialog(
           title: t('assist.title'),
           actions: [
             NxButton(
@@ -526,72 +528,45 @@ class _NxHomePageState extends State<NxHomePage> {
       // Rebuild when the account changes.
       gFFI.userModel.userName.value;
       gFFI.userModel.isAdmin.value;
+      final data = _data();
+      if (_admin && !data.isAdmin) _admin = false;
       return NxHomeView(
-        data: _data(),
+        data: data,
+        page: _admin
+            ? NxAdminPage(
+                key: ValueKey(_host),
+                zh: _zh,
+                host: _host,
+                myName: gFFI.userModel.userName.value,
+                onSignedOut: () {
+                  setState(() => _admin = false);
+                  _refresh();
+                },
+                call: nxAdminCall,
+                toast: showToast,
+              )
+            : null,
+        onDevices: () {
+          setState(() => _admin = false);
+          _refresh();
+        },
         text: nxHomeText(_zh),
         notices: widget.notices,
         on: NxHomeCallbacks(
           onConnect: (d) => _connect(d),
           onFileTransfer: (d) => _connect(d, files: true),
           onMore: _more,
-          onSearchSubmit: (text) =>
-              connect(context, text.replaceAll(' ', '')),
+          onSearchSubmit: (text) => connect(context, text.replaceAll(' ', '')),
           onToggleTheme: _toggleTheme,
           onAssist: _assist,
-          onAdmin: () => showToast(t('admin.soon')),
+          onAdmin: () => setState(() => _admin = true),
           onSettings: () => DesktopTabPage.onAddSetting(),
           onAdd: () => _openAdd(),
           onAccount: _account,
-          onManage: (_) => showToast(t('admin.soon')),
+          onManage: (_) => setState(() => _admin = true),
         ),
       );
     });
-  }
-}
-
-class _NxDialog extends StatelessWidget {
-  final String title;
-  final Widget child;
-  final List<Widget> actions;
-  const _NxDialog(
-      {required this.title, required this.child, required this.actions});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = NxColors.of(context);
-    return Dialog(
-      backgroundColor: c.card,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: c.border)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title,
-                  style: nxText(context, size: 18, weight: FontWeight.w600)),
-              const SizedBox(height: 12),
-              child,
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < actions.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    actions[i],
-                  ]
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 
