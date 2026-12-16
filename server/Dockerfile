@@ -1,6 +1,6 @@
 # nexdesk server image: builds hbbs (signal) and hbbr (relay) from this directory.
 # Build:  docker build -t nexdesk-server server/
-FROM rust:1.97-slim-trixie AS builder
+FROM rust:1.97-trixie AS builder
 WORKDIR /src
 COPY . .
 RUN cargo build --release --locked --bin hbbs --bin hbbr \
