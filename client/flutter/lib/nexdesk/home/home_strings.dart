@@ -45,7 +45,8 @@ NxHomeText nxHomeText(bool zh) {
     dockAssist: t('远程协助', 'Remote help'),
     dockAdmin: t('服务器管理', 'Server admin'),
     dockSettings: t('设置', 'Settings'),
-    dockAdd: t('添加服务器', 'Add server'),
+    dockAdd: t('添加', 'Add'),
+    dockHelp: t('求助', 'Ask for help'),
   );
 }
 

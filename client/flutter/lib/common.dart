@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/nexdesk/assist/assist_service.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
@@ -2416,6 +2417,9 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
   ];
   if (uri.authority.isEmpty &&
       uri.path.split('').every((char) => char == '/')) {
+    return [];
+  } else if (NxAssist.handleUri(uri)) {
+    // nexdesk: assist and help links (nexdesk://nx/assist?...).
     return [];
   } else if (uri.authority == "connection" && uri.path.startsWith("/new/")) {
     // For compatibility

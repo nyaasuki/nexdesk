@@ -109,6 +109,7 @@ class NxHomeText {
   final String dockAdmin;
   final String dockSettings;
   final String dockAdd;
+  final String dockHelp;
 
   const NxHomeText({
     required this.title,
@@ -141,6 +142,7 @@ class NxHomeText {
     required this.dockAdmin,
     required this.dockSettings,
     required this.dockAdd,
+    required this.dockHelp,
   });
 }
 
@@ -171,7 +173,12 @@ class NxHomeCallbacks {
   final VoidCallback onAssist;
   final VoidCallback onAdmin;
   final VoidCallback onSettings;
-  final VoidCallback onAdd;
+
+  /// "+" in the dock; [anchor] is the top centre of the button.
+  final void Function(Offset anchor) onAdd;
+
+  /// Shown in the dock only when this computer keeps help links.
+  final VoidCallback? onHelp;
   final void Function(Offset globalPosition) onAccount;
   final void Function(NxGroup g) onManage;
   final VoidCallback? onShowAllRecent;
@@ -189,6 +196,7 @@ class NxHomeCallbacks {
     required this.onAccount,
     required this.onManage,
     this.onShowAllRecent,
+    this.onHelp,
   });
 }
 
@@ -229,6 +237,7 @@ class _NxHomeViewState extends State<NxHomeView> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _scroll = ScrollController();
+  final _addKey = GlobalKey();
 
   @override
   void initState() {
@@ -653,20 +662,23 @@ class _NxHomeViewState extends State<NxHomeView> {
               const SizedBox(width: 6),
               Text(g.name,
                   style: nxText(context, size: 15, weight: FontWeight.w600)),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(
-                  color: g.primary ? c.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: g.primary ? c.primary : c.border),
+              if (g.role.isNotEmpty) ...[
+                const SizedBox(width: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: g.primary ? c.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: g.primary ? c.primary : c.border),
+                  ),
+                  child: Text(g.role,
+                      style: nxText(context,
+                          size: 12,
+                          weight: FontWeight.w500,
+                          color: g.primary ? c.primaryFg : c.muted)),
                 ),
-                child: Text(g.role,
-                    style: nxText(context,
-                        size: 12,
-                        weight: FontWeight.w500,
-                        color: g.primary ? c.primaryFg : c.muted)),
-              ),
+              ],
               if (g.host.isNotEmpty) ...[
                 const SizedBox(width: 10),
                 Flexible(
@@ -815,6 +827,8 @@ class _NxHomeViewState extends State<NxHomeView> {
         false,
         widget.on.onAssist
       ),
+      if (widget.on.onHelp != null)
+        (Icons.pan_tool_outlined, t.dockHelp, null, false, widget.on.onHelp!),
       if (widget.data.isAdmin)
         (
           Icons.verified_user_outlined,
@@ -860,10 +874,17 @@ class _NxHomeViewState extends State<NxHomeView> {
               color: c.border,
               margin: const EdgeInsets.fromLTRB(4, 0, 10, 8)),
           _DockItem(
+              key: _addKey,
               icon: Icons.add,
               label: t.dockAdd,
               dashed: true,
-              onTap: widget.on.onAdd),
+              onTap: () {
+                final box =
+                    _addKey.currentContext?.findRenderObject() as RenderBox?;
+                widget.on.onAdd(box == null
+                    ? Offset.zero
+                    : box.localToGlobal(Offset(box.size.width / 2, 0)));
+              }),
         ],
       ),
     );
@@ -1259,6 +1280,7 @@ class _DockItem extends StatefulWidget {
   final bool dashed;
   final VoidCallback onTap;
   const _DockItem({
+    super.key,
     required this.icon,
     required this.label,
     required this.onTap,

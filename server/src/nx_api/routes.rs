@@ -75,6 +75,7 @@ pub fn router(app: AppRef) -> Router {
         )
         .route("/api/nx/assist/:id", delete(super::assist::revoke))
         .route("/api/nx/guest/redeem", post(super::assist::redeem))
+        .route("/api/nx/guest/peek", post(super::assist::peek))
         .route("/api/nx/guest/end", post(super::assist::end))
         .route("/a/:code", get(super::assist::page))
         .layer(Extension(app))

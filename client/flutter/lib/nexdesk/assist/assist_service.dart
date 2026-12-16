@@ -1,0 +1,199 @@
+// Assist and help links on this computer: joining a helper's server for a
+// session, and the help links kept here. See docs/api.md.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_hbb/models/platform_model.dart';
+
+import '../server_api.dart';
+import 'assist_link.dart';
+
+/// Server options that a session changes and puts back afterwards.
+const _kServerOptions = [
+  'custom-rendezvous-server',
+  'relay-server',
+  'api-server',
+  'key',
+  'approve-mode',
+];
+
+const _kStateKey = 'nx-assist-state';
+const _kHelpKey = 'nx-help-entries';
+
+class NxAssist {
+  NxAssist._();
+
+  /// The session this computer is in, if any.
+  static final session = ValueNotifier<NxGuestSession?>(null);
+
+  /// A link the app was opened with, waiting for the home page to act on it.
+  static final pending = ValueNotifier<NxAssistLink?>(null);
+
+  /// Help links kept on this computer.
+  static final helpEntries = ValueNotifier<List<NxHelpEntry>>(const []);
+
+  static Timer? _expiry;
+
+  /// `nexdesk://nx/...` links. Returns whether the link was ours.
+  static bool handleUri(Uri uri) {
+    if (uri.host != 'nx') return false;
+    final link = NxAssistLink.fromAppUri(uri);
+    if (link != null) pending.value = link;
+    return true;
+  }
+
+  /// On start: a session left over from before (the app quit or crashed)
+  /// is ended, and this computer's own server settings put back.
+  static Future<void> recoverOnStart() async {
+    _loadHelp();
+    if (bind.mainGetLocalOption(key: _kStateKey).isNotEmpty) {
+      await end();
+    }
+  }
+
+  /// Joins the link's server so its owner can connect. The person still
+  /// clicks "Allow" for every connection (approve mode "click").
+  static Future<NxGuestSession> start(NxAssistLink link) async {
+    if (session.value != null ||
+        bind.mainGetLocalOption(key: _kStateKey).isNotEmpty) {
+      await end();
+    }
+    var l = link;
+    if (l.key.isEmpty) l = l.withKey(await nxServerKey(l.api));
+    final body = await nxPublicPost(l.api, '/api/nx/guest/redeem', {
+      'code': l.code,
+      'id': await bind.mainGetMyId(),
+      'hostname': Platform.localHostname,
+      'platform': Platform.operatingSystem,
+    });
+    final s = NxGuestSession(
+      link: l,
+      helper: '${body['helper'] ?? ''}',
+      kind: '${body['kind'] ?? ''}',
+      token: '${body['token'] ?? ''}',
+      expiresAt: body['expires_at'] is int ? body['expires_at'] as int : 0,
+    );
+    if (s.kind == 'help') addHelp(NxHelpEntry(link: l, helper: s.helper));
+
+    final backup = <String, String>{
+      for (final k in _kServerOptions) k: bind.mainGetOptionSync(key: k),
+      'access_token': bind.mainGetLocalOption(key: 'access_token'),
+    };
+    // Saved first, so a crash from here on still restores everything.
+    await bind.mainSetLocalOption(
+        key: _kStateKey,
+        value: jsonEncode({'session': s.toJson(), 'backup': backup}));
+    // This computer's own account token must not go to the helper's server.
+    await bind.mainSetLocalOption(key: 'access_token', value: '');
+    await bind.mainSetOption(key: 'custom-rendezvous-server', value: l.server);
+    await bind.mainSetOption(key: 'relay-server', value: '');
+    await bind.mainSetOption(key: 'api-server', value: l.api);
+    await bind.mainSetOption(key: 'key', value: l.key);
+    await bind.mainSetOption(key: 'approve-mode', value: 'click');
+
+    session.value = s;
+    _expiry?.cancel();
+    final left = s.expiresAt - DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    _expiry = Timer(Duration(seconds: left > 0 ? left : 1), end);
+    return s;
+  }
+
+  /// Ends the session: the helper can no longer connect, and this
+  /// computer's own server settings come back.
+  static Future<void> end() async {
+    _expiry?.cancel();
+    _expiry = null;
+    final raw = bind.mainGetLocalOption(key: _kStateKey);
+    Map<String, dynamic>? state;
+    try {
+      final j = jsonDecode(raw);
+      if (j is Map<String, dynamic>) state = j;
+    } catch (_) {}
+    final s = NxGuestSession.fromJson(state?['session']);
+    if (s != null && s.token.isNotEmpty) {
+      try {
+        await nxPublicPost(s.link.api, '/api/nx/guest/end', {},
+            bearer: s.token);
+      } catch (e) {
+        // It expires on the server by itself.
+        debugPrint('nexdesk: ending the assist session failed: $e');
+      }
+    }
+    final backup = state?['backup'];
+    if (backup is Map) {
+      for (final k in _kServerOptions) {
+        await bind.mainSetOption(key: k, value: '${backup[k] ?? ''}');
+      }
+      await bind.mainSetLocalOption(
+          key: 'access_token', value: '${backup['access_token'] ?? ''}');
+    }
+    await bind.mainSetLocalOption(key: _kStateKey, value: '');
+    session.value = null;
+  }
+
+  /// `(kind, helper)` of a link without using it.
+  static Future<(String, String)> peek(NxAssistLink link) async {
+    final body =
+        await nxPublicPost(link.api, '/api/nx/guest/peek', {'code': link.code});
+    return ('${body['kind'] ?? ''}', '${body['helper'] ?? ''}');
+  }
+
+  // ---- help links kept here ----
+
+  static void _loadHelp() {
+    final list = <NxHelpEntry>[];
+    try {
+      final j = jsonDecode(bind.mainGetLocalOption(key: _kHelpKey));
+      if (j is List) {
+        for (final e in j) {
+          final h = NxHelpEntry.fromJson(e);
+          if (h != null) list.add(h);
+        }
+      }
+    } catch (_) {}
+    helpEntries.value = list;
+  }
+
+  static void _saveHelp(List<NxHelpEntry> list) {
+    helpEntries.value = List.unmodifiable(list);
+    bind.mainSetLocalOption(
+        key: _kHelpKey, value: jsonEncode([for (final e in list) e.toJson()]));
+  }
+
+  /// Adds or updates (same link) a help link.
+  static void addHelp(NxHelpEntry e) {
+    final list = [...helpEntries.value];
+    final i = list.indexWhere((x) => x.link.sameAs(e.link));
+    if (i >= 0) {
+      // Keep the note the person set; take the newest helper name.
+      final note = e.note.isNotEmpty ? e.note : list[i].note;
+      list[i] = NxHelpEntry(link: e.link, helper: e.helper, note: note);
+    } else {
+      list.add(e);
+    }
+    _saveHelp(list);
+  }
+
+  static void removeHelp(NxHelpEntry e) => _saveHelp(
+      helpEntries.value.where((x) => !x.link.sameAs(e.link)).toList());
+}
+
+/// My links on the signed-in server.
+Future<List<NxMyLink>> nxMyLinks() async {
+  final body = await nxApiCall('GET', '/api/nx/assist');
+  return (body['links'] as List? ?? [])
+      .whereType<Map<String, dynamic>>()
+      .map(NxMyLink.fromJson)
+      .toList();
+}
+
+Future<(NxMyLink, String)> nxCreateLink(String kind, String note) async {
+  final body =
+      await nxApiCall('POST', '/api/nx/assist', {'kind': kind, 'note': note});
+  return (NxMyLink.fromJson(body), '${body['url'] ?? ''}');
+}
+
+Future<void> nxRevokeLink(int id) => nxApiCall('DELETE', '/api/nx/assist/$id');
