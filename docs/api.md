@@ -10,7 +10,7 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| POST | `/api/login` | `{username, password, id?, uuid?}` → `{access_token, type: "access_token", user}`。带上本机 `id`/`uuid` 时，这台设备归到该账号下 |
+| POST | `/api/login` | `{username, password, id?, uuid?}` → `{access_token, type: "access_token", user}`。带上本机 `id`/`uuid` 时，这台设备归到该账号下（设备还没注册到这台服务器时，等它 15 分钟内第一次心跳再认领） |
 | GET | `/api/login-options` | 第三方登录方式，固定 `[]` |
 | POST | `/api/logout` | 注销当前令牌 |
 | POST | `/api/currentUser` | 当前用户 |
