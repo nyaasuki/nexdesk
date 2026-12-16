@@ -11,7 +11,7 @@ NxHomeText nxHomeText(bool zh) {
         ? '$on 台在线 · $off 台离线${servers > 1 ? ' · $servers 个分组' : ''}'
         : '$on online · $off offline${servers > 1 ? ' · $servers groups' : ''}',
     recent: t('最近连接', 'Recent'),
-    searchHint: t('搜索设备或输入 ID 连接', 'Search, or enter an ID to connect'),
+    searchHint: t('搜索设备或输入 ID 连接', 'Search or enter an ID'),
     serverFilterLabel: t('服务器', 'Server'),
     all: t('全部', 'All'),
     online: t('在线', 'Online'),

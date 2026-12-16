@@ -39,7 +39,8 @@ class NxHomePage extends StatefulWidget {
 }
 
 class _NxHomePageState extends State<NxHomePage> {
-  final bool _zh = nxIsChinese();
+  // Read each build: the language can change in settings.
+  bool get _zh => nxIsChinese();
   Timer? _timer;
   Worker? _userWorker;
   int _ticks = 0;

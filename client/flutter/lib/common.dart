@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/nexdesk/assist/assist_service.dart';
+import 'package:flutter_hbb/nexdesk/strings.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
@@ -2836,6 +2837,7 @@ class WakelockManager {
 /// [Note]
 /// Must have [RefreshWrapper] on the top of widget tree.
 void reloadCurrentWindow() {
+  nxResetLanguageCache(); // nexdesk: the language may have changed.
   if (Get.context != null) {
     // reload self window
     RefreshWrapper.of(Get.context!)?.rebuild();

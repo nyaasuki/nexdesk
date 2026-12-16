@@ -3,10 +3,20 @@
 // page can be rendered and checked without the Rust core (see home_page.dart
 // for the glue).
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
+
+/// macOS uses ⌘ for app shortcuts; Windows and Linux use Ctrl.
+bool get _mac => defaultTargetPlatform == TargetPlatform.macOS;
+
+/// The hint shown for a shortcut, e.g. "Ctrl K" or "⌘K".
+String nxShortcutLabel(String key) => _mac ? '⌘$key' : 'Ctrl $key';
+
+SingleActivator _cmd(LogicalKeyboardKey key) =>
+    SingleActivator(key, control: !_mac, meta: _mac);
 
 enum NxStatus { online, busy, abnormal, offline }
 
@@ -310,20 +320,14 @@ class _NxHomeViewState extends State<NxHomeView> {
         .toList();
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
-            _searchFocus.requestFocus(),
-        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
-            _searchFocus.requestFocus(),
-        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () {
+        _cmd(LogicalKeyboardKey.keyK): () => _searchFocus.requestFocus(),
+        _cmd(LogicalKeyboardKey.digit1): () {
           if (widget.page != null) widget.onDevices?.call();
         },
-        const SingleActivator(LogicalKeyboardKey.digit2, control: true):
-            widget.on.onAssist,
+        _cmd(LogicalKeyboardKey.digit2): widget.on.onAssist,
         if (widget.data.isAdmin)
-          const SingleActivator(LogicalKeyboardKey.digit3, control: true):
-              widget.on.onAdmin,
-        const SingleActivator(LogicalKeyboardKey.comma, control: true):
-            widget.on.onSettings,
+          _cmd(LogicalKeyboardKey.digit3): widget.on.onAdmin,
+        _cmd(LogicalKeyboardKey.comma): widget.on.onSettings,
       },
       child: Focus(
         autofocus: true,
@@ -461,7 +465,7 @@ class _NxHomeViewState extends State<NxHomeView> {
                           color: c.soft,
                           border: Border.all(color: c.border),
                           borderRadius: BorderRadius.circular(4)),
-                      child: Text('Ctrl K',
+                      child: Text(nxShortcutLabel('K'),
                           style: nxText(context,
                               size: 11,
                               weight: FontWeight.w500,
@@ -808,7 +812,7 @@ class _NxHomeViewState extends State<NxHomeView> {
       (
         Icons.desktop_windows_outlined,
         t.dockDevices,
-        'Ctrl 1',
+        nxShortcutLabel('1'),
         widget.page == null,
         () {
           if (widget.page != null) {
@@ -823,7 +827,7 @@ class _NxHomeViewState extends State<NxHomeView> {
       (
         Icons.support_outlined,
         t.dockAssist,
-        'Ctrl 2',
+        nxShortcutLabel('2'),
         false,
         widget.on.onAssist
       ),
@@ -833,11 +837,17 @@ class _NxHomeViewState extends State<NxHomeView> {
         (
           Icons.verified_user_outlined,
           t.dockAdmin,
-          'Ctrl 3',
+          nxShortcutLabel('3'),
           widget.page != null,
           widget.on.onAdmin
         ),
-      (Icons.tune, t.dockSettings, 'Ctrl ,', false, widget.on.onSettings),
+      (
+        Icons.tune,
+        t.dockSettings,
+        nxShortcutLabel(','),
+        false,
+        widget.on.onSettings
+      ),
     ];
     return Container(
       padding: const EdgeInsets.all(8),
