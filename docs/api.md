@@ -1,0 +1,77 @@
+# nexdesk 账户 API
+
+由 `hbbs` 在 21114 端口提供（代码在 [`server/src/nx_api/`](../server/src/nx_api/)）。
+请求和响应都是 JSON；出错时返回非 2xx 状态码和 `{"error": "..."}`。
+需要登录的接口带 `Authorization: Bearer <access_token>`。
+
+## RustDesk 兼容接口
+
+原版客户端已经会调用这些接口，所以登录和设备上报不用改客户端就能工作。
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/login` | `{username, password, id?, uuid?}` → `{access_token, type: "access_token", user}`。带上本机 `id`/`uuid` 时，这台设备归到该账号下 |
+| GET | `/api/login-options` | 第三方登录方式，固定 `[]` |
+| POST | `/api/logout` | 注销当前令牌 |
+| POST | `/api/currentUser` | 当前用户 |
+| POST | `/api/heartbeat` | 设备心跳 `{id, uuid, conns}`，空闲 15 秒一次，有人连着时 3 秒一次 |
+| POST | `/api/sysinfo` | 设备信息（主机名、系统、CPU、内存），返回纯文本 `SYSINFO_UPDATED` |
+
+`user` 的格式：`{id, name, display_name, avatar, email, note, status, is_admin}`（`status` 0 = 停用，1 = 正常）。
+
+## nexdesk 接口
+
+| 方法 | 路径 | 登录 | 说明 |
+|---|---|---|---|
+| GET | `/api/nx/info` | – | `{product, version, key, needs_setup, registration}`。`key` 是服务器公钥，APP 只需用户填域名 |
+| POST | `/api/nx/setup` | – | 首次初始化：`{code, username, password, display_name?, id?, uuid?}`，成为管理员并登录 |
+| POST | `/api/nx/register` | – | 用注册邀请建号：`{invite, username, password, display_name?, id?, uuid?}` |
+| GET | `/api/nx/me` | ✓ | 当前用户 |
+| POST | `/api/nx/password` | ✓ | `{old_password, new_password}`，其他设备上的登录全部失效 |
+| GET | `/api/nx/devices` | ✓ | 我的设备（自己的 + 管理员分享给我的） |
+| PATCH | `/api/nx/devices/:id` | ✓ | 改名 `{alias}` |
+| DELETE | `/api/nx/devices/:id` | ✓ | 从列表移除（在那台设备上重新登录会回来） |
+| GET | `/api/nx/keychain` | ✓ | `{version, blob (base64), updated_at}`，没有时 `version: 0, blob: null` |
+| PUT | `/api/nx/keychain` | ✓ | `{version: 上次读到的版本, blob}`；别的设备先改了会返回 409，重新读取合并后再存 |
+
+设备对象：
+
+```json
+{
+  "id": "318442907", "name": "书房台式机", "alias": "书房台式机", "hostname": "DESKTOP-1",
+  "platform": "windows", "os": "Windows 11 Pro", "os_user": "df",
+  "cpu": "...", "memory": "32GB", "version": "1.5.5",
+  "owner": "岛风", "own": true,
+  "status": "online", "last_online": 1797413200
+}
+```
+
+`status`：
+
+| 值 | 含义 | 首页显示 |
+|---|---|---|
+| `online` | 在信令服务器上注册着 | 绿点 · 在线 |
+| `busy` | 在线，且正被人远程连接 | 黄点 · 忙碌 |
+| `abnormal` | APP 在运行（有心跳），但信令服务器联系不上它，别人连不进去 | 黄点 · 异常 |
+| `offline` | 都没有 | 灰点 · 离线，显示 `last_online` |
+
+## 管理接口（仅管理员）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/nx/admin/users` | 所有账号 |
+| POST | `/api/nx/admin/users` | 直接开号 `{username, password, display_name?, is_admin?}` |
+| PATCH | `/api/nx/admin/users/:id` | `{display_name?, is_admin?, disabled?, password?}`；停用或改密码会让该账号所有登录失效；不能去掉最后一个管理员 |
+| DELETE | `/api/nx/admin/users/:id` | 删除账号（不能删自己、不能删最后一个管理员） |
+| GET | `/api/nx/admin/invites` | 注册邀请列表（`state`: active / used / expired） |
+| POST | `/api/nx/admin/invites` | `{note?}` → `{id, code, expires_at}`；邀请码只在这里出现一次 |
+| DELETE | `/api/nx/admin/invites/:id` | 撤销未使用的邀请 |
+| GET | `/api/nx/admin/devices` | 服务器上所有设备，带 `access`（可见用户 id 列表） |
+| PUT | `/api/nx/admin/devices/:id/access` | `{user_ids}`：除了主人外，还有谁能看到这台设备 |
+| GET | `/api/nx/admin/login-log` | 最近 200 条登录记录 |
+
+## 还没做（后续 PR）
+
+- 头像上传、设备桌面缩略图上传
+- 两步验证、新设备登录确认
+- 内置自动 HTTPS 证书

@@ -3,6 +3,13 @@
 # Both services keep their keys and database in ./data next to this file.
 # Optional: set RELAY=your.domain:21117 under hbbs to announce a relay address
 # (by default clients use the same host as the ID server).
+#
+# First run: `docker logs nexdesk-hbbs` shows a one-time setup code. Enter it
+# in the nexdesk app to become this server's administrator.
+#
+# 21114 is the account API (plain HTTP). Put it behind HTTPS: either point your
+# existing reverse proxy (Caddy, Nginx...) at 127.0.0.1:21114 and change the
+# line below to "127.0.0.1:21114:21114", or see docs/server.md.
 
 services:
   hbbs:
@@ -10,6 +17,7 @@ services:
     image: ghcr.io/nyaasuki/nexdesk-server:latest
     command: ["hbbs"]
     ports:
+      - "21114:21114"
       - "21115:21115"
       - "21116:21116"
       - "21116:21116/udp"
