@@ -14,6 +14,7 @@
 //! for HTTPS; see server/README.md.
 
 mod assist;
+mod download;
 mod routes;
 mod store;
 mod util;

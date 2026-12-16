@@ -4,7 +4,9 @@ name: Client build
 # Intel Macs are intentionally not built.
 # Adapted from client/.github/workflows/flutter-build.yml (upstream RustDesk); toolchain
 # versions and pinned action SHAs are kept in sync with that file so upstream updates
-# can be followed. Outputs are unsigned test builds, uploaded as workflow artifacts.
+# can be followed. Outputs are unsigned, uploaded as workflow artifacts. A v* tag also
+# publishes them as a GitHub release (single-file Windows exe, macOS dmg, SHA256SUMS),
+# which nexdesk servers download and hand out behind assist links.
 #
 # Speed-ups that upstream does not have (upstream builds ~20 targets and cannot afford them):
 # - Test builds (everything except v* tags) compile without LTO and with parallel codegen.
@@ -44,6 +46,8 @@ env:
   VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
   VERSION: "1.5.5"
   APP_NAME: "NexDesk"
+  # Version in release file names: the tag (v0.1.0), or "dev".
+  DIST_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'dev' }}
   # Full LTO (Cargo.toml [profile.release]) only for release tags; see the note at the top.
   CARGO_PROFILE_RELEASE_LTO: ${{ startsWith(github.ref, 'refs/tags/') && 'true' || 'false' }}
   CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '16' }}
@@ -243,6 +247,26 @@ jobs:
           path: client/nexdesk
           if-no-files-found: error
 
+      # One exe that unpacks and runs the folder above (upstream's portable packer).
+      # Servers rename it per assist link; the app reads the link from its name.
+      - name: Pack single-file exe
+        shell: bash
+        run: |
+          sed -i '/dpiAware/d' res/manifest.xml
+          pushd ./libs/portable
+          pip3 install -r requirements.txt
+          python3 ./generate.py -f ../../nexdesk/ -o . -e ../../nexdesk/nexdesk.exe
+          popd
+          mkdir -p dist
+          mv ./target/release/rustdesk-portable-packer.exe "./dist/nexdesk-${DIST_VERSION}-windows-x64.exe"
+          ls -la dist
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: nexdesk-release-windows-x64
+          path: client/dist/*.exe
+          if-no-files-found: error
+
   build-macos:
     name: macOS ${{ matrix.job.arch }}
     needs: generate-bridge
@@ -362,10 +386,41 @@ jobs:
           CREATE_DMG="$(readlink -f "$(command -v create-dmg)")"
           sed -i -e 's/MAXIMUM_UNMOUNTING_ATTEMPTS=3/MAXIMUM_UNMOUNTING_ATTEMPTS=7/' "$CREATE_DMG"
           create-dmg --icon "${APP_NAME}.app" 200 190 --hide-extension "${APP_NAME}.app" --window-size 800 400 --app-drop-link 600 185 \
-            nexdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.dmg "./flutter/build/macos/Build/Products/Release/${APP_NAME}.app"
+            nexdesk-${{ env.DIST_VERSION }}-macos-arm64.dmg "./flutter/build/macos/Build/Products/Release/${APP_NAME}.app"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: nexdesk-${{ env.VERSION }}-macos-${{ matrix.job.arch }}-unsigned
-          path: client/nexdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.dmg
+          name: nexdesk-release-macos-arm64
+          path: client/nexdesk-${{ env.DIST_VERSION }}-macos-arm64.dmg
           if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: nexdesk-release-*
+          merge-multiple: true
+          path: dist
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          ls -la
+          test -f "nexdesk-${DIST_VERSION}-windows-x64.exe"
+          test -f "nexdesk-${DIST_VERSION}-macos-arm64.dmg"
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" --title "nexdesk $GITHUB_REF_NAME" --generate-notes \
+            nexdesk-* SHA256SUMS

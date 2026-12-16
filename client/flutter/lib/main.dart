@@ -144,6 +144,7 @@ void runMainApp(bool startService) async {
   // nexdesk: put back this computer's own server after an assist session
   // the app did not get to end, before anything signs in.
   await NxAssist.recoverOnStart();
+  NxAssist.checkLaunchName();
   gFFI.userModel.refreshCurrentUser();
   runApp(App());
 

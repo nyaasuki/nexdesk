@@ -76,7 +76,10 @@ server {
 | `NX_PUBLIC_URL` | 按请求自动判断 | 协助链接里用的地址，例如 `https://desk.example.com`。反向代理没有传 `Host` / `X-Forwarded-Proto` 时手动设置 |
 | `ALWAYS_USE_RELAY` | `Y` | 不在同一局域网的连接一律走中转（同一局域网照样直连）。`N` 恢复原版的公网打洞 |
 | `NX_ALLOW_ANONYMOUS` | `N` | `Y`：没登录本服务器账号的人也能通过服务器发起连接（原版行为） |
-| `NX_DOWNLOAD_URL` | GitHub Releases | 协助网页上“下载 nexdesk”按钮的地址 |
+| `NX_DOWNLOAD_URL` | GitHub Releases | 认不出对方系统时，协助网页“下载 nexdesk”按钮的地址 |
+| `NX_RELEASE_REPO` | `nyaasuki/nexdesk` | 协助网页的下载从这个 GitHub 仓库的最新版本取，见下文 |
+
+**协助网页的下载**：Windows 和 macOS 用户点“下载”时，服务器从 `NX_RELEASE_REPO` 的最新 GitHub Release 取安装包，按 Release 里的 `SHA256SUMS` 校验后存在 `./downloads/`，之后都从本机发出（国内访问 GitHub 慢的问题只在服务器第一次下载时出现）。Windows 文件会被命名为 `nexdesk-assist.<地址>.<协助码>.exe`，对方双击后 APP 自动打开这个链接，不用回网页。安装包没有代码签名，Windows 可能提示“未知发布者”，点“仍要运行”即可。
 
 ## 5. 安全设计摘要
 
@@ -88,3 +91,4 @@ server {
 - 不在同一局域网的连接默认走服务器中转，双方看不到对方的 IP；中转流量大约每小时几百 MB。
 - 服务器钥匙串（你用过的其他服务器和凭证）在 APP 里加密后才上传，服务器只存一团看不懂的数据。
 - 服务端不会连接 RustDesk 官方的任何服务器（去掉了原版的更新检查）。
+- 服务端只在有人从协助网页下载时访问 GitHub（`api.github.com` 和 Release 文件），取到的文件先校验 SHA-256 再发出。
