@@ -82,15 +82,16 @@ jobs:
       - name: Install flutter rust bridge deps
         shell: bash
         run: |
-          # The upstream patch scripts run `git apply` with paths relative to client/.
-          export GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$PWD"
+          # Upstream patches use paths relative to client/; point git at client/ as the work tree
+          # for those commands only (Flutter itself reads its version from git).
+          gitc() { GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$PWD" "$@"; }
           cargo install cargo-expand --version ${{ env.CARGO_EXPAND_VERSION }} --locked
           cargo install flutter_rust_bridge_codegen --version ${{ env.FLUTTER_RUST_BRIDGE_VERSION }} --features "uuid" --locked
           if [[ "${{ matrix.job.flutter-version }}" == "3.22.3" ]]; then
             sed -i -e 's/extended_text: 14.0.0/extended_text: 13.0.0/g' flutter/pubspec.yaml
-            git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
+            gitc git apply .github/patches/flutter_3.22_bridge_pubspec.lock.diff
           else
-            bash .github/patches/apply_flutter_3.44_source_patches.sh
+            gitc bash .github/patches/apply_flutter_3.44_source_patches.sh
           fi
           pushd flutter && flutter pub get --enforce-lockfile && popd
 
@@ -276,8 +277,7 @@ jobs:
         run: |
           brew install gnu-sed
           export PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH"
-          export GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$PWD"
-          bash .github/patches/apply_flutter_3.44_source_patches.sh
+          GIT_DIR="$GITHUB_WORKSPACE/.git" GIT_WORK_TREE="$PWD" bash .github/patches/apply_flutter_3.44_source_patches.sh
 
       - name: Get Flutter packages (lockfile enforced)
         working-directory: client/flutter
