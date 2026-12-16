@@ -1,6 +1,7 @@
 name: Client build
 
-# Builds the desktop client (client/) for Windows x64 and macOS (Intel + Apple Silicon).
+# Builds the desktop client (client/) for Windows x64 and macOS Apple Silicon (arm64).
+# Intel Macs are intentionally not built.
 # Adapted from client/.github/workflows/flutter-build.yml (upstream RustDesk); toolchain
 # versions and pinned action SHAs are kept in sync with that file so upstream updates
 # can be followed. Outputs are unsigned test builds, uploaded as workflow artifacts.
@@ -232,7 +233,6 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { target: x86_64-apple-darwin, os: macos-26-intel, arch: x86_64, extra-build-args: "" }
           - { target: aarch64-apple-darwin, os: macos-26, arch: aarch64, extra-build-args: "--screencapturekit" }
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -260,12 +260,6 @@ jobs:
       - name: Keep CocoaPods for Flutter 3.44 (arm64)
         if: matrix.job.arch == 'aarch64'
         run: flutter config --no-enable-swift-package-manager
-
-      - name: Patch flutter
-        if: matrix.job.arch == 'x86_64'
-        run: |
-          cd $(dirname $(dirname $(which flutter)))
-          git apply ${{ github.workspace }}/client/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
 
       - name: Workaround for flutter issue
         shell: bash
