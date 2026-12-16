@@ -46,7 +46,9 @@ pub fn router(app: AppRef) -> Router {
         .route("/api/nx/devices", get(my_devices))
         .route(
             "/api/nx/devices/:id",
-            patch(rename_device).delete(remove_device),
+            patch(rename_device)
+                .put(rename_device)
+                .delete(remove_device),
         )
         .route("/api/nx/keychain", get(get_keychain).put(put_keychain))
         .route(
@@ -55,7 +57,9 @@ pub fn router(app: AppRef) -> Router {
         )
         .route(
             "/api/nx/admin/users/:id",
-            patch(admin_update_user).delete(admin_delete_user),
+            patch(admin_update_user)
+                .put(admin_update_user)
+                .delete(admin_delete_user),
         )
         .route(
             "/api/nx/admin/invites",

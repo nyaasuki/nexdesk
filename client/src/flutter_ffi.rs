@@ -1633,6 +1633,10 @@ pub fn main_load_lan_peers() {
     );
 }
 
+pub fn main_nx_lan_peers() -> SyncReturn<String> {
+    SyncReturn(crate::nexdesk::lan_peers_json())
+}
+
 pub fn main_remove_discovered(id: String) {
     remove_discovered(id);
 }

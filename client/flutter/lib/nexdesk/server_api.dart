@@ -211,3 +211,43 @@ Future<List<String>> nxLanAddresses() async {
     return [];
   }
 }
+
+/// Thrown when the stored sign-in is no longer accepted by the server.
+class NxSignedOut implements Exception {}
+
+Future<Map<String, dynamic>> _authed(String method, String path,
+    [Map<String, dynamic>? body]) async {
+  final api = await bind.mainGetApiServer();
+  if (api.isEmpty) throw NxSignedOut();
+  final headers = getHttpHeaders();
+  headers['Content-Type'] = 'application/json';
+  final uri = Uri.parse('$api$path');
+  final http.Response resp;
+  switch (method) {
+    case 'PUT':
+      resp = await http.put(uri, headers: headers, body: jsonEncode(body));
+    case 'DELETE':
+      resp = await http.delete(uri, headers: headers);
+    default:
+      resp = await http.get(uri, headers: headers);
+  }
+  if (resp.statusCode == 401) throw NxSignedOut();
+  return _decode(resp);
+}
+
+/// Devices the signed-in account can see, as the server lists them.
+Future<(List<Map<String, dynamic>>, int)> nxFetchDevices() async {
+  final body = await _authed('GET', '/api/nx/devices');
+  final list = (body['devices'] as List? ?? [])
+      .whereType<Map<String, dynamic>>()
+      .toList();
+  final now = body['server_time'];
+  return (list, now is int ? now : DateTime.now().millisecondsSinceEpoch ~/ 1000);
+}
+
+Future<void> nxRenameDevice(String id, String alias) =>
+    _authed('PUT', '/api/nx/devices/${Uri.encodeComponent(id)}', {'alias': alias});
+
+/// Removes the device from the account (it is no longer listed).
+Future<void> nxReleaseDevice(String id) =>
+    _authed('DELETE', '/api/nx/devices/${Uri.encodeComponent(id)}');

@@ -1126,6 +1126,10 @@ class RustdeskImpl {
     return js.context.callMethod('getByName', ['load_recent_peers_sync']);
   }
 
+  String mainNxLanPeers({dynamic hint}) {
+    return '[]';
+  }
+
   String mainLoadLanPeersSync({dynamic hint}) {
     return '{}';
   }

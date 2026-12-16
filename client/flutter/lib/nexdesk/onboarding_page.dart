@@ -22,7 +22,17 @@ enum _AuthMode { login, setup, register }
 
 class NxOnboardingPage extends StatefulWidget {
   final VoidCallback onDone;
-  const NxOnboardingPage({super.key, required this.onDone});
+
+  /// Open straight at the server step (adding a server, or signing in again
+  /// from the home page). Going back from there closes the page.
+  final bool serverOnly;
+  final String initialAddress;
+
+  const NxOnboardingPage(
+      {super.key,
+      required this.onDone,
+      this.serverOnly = false,
+      this.initialAddress = ''});
 
   @override
   State<NxOnboardingPage> createState() => _NxOnboardingPageState();
@@ -57,6 +67,10 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.serverOnly) {
+      _step = _Step.server;
+      _address.text = widget.initialAddress;
+    }
     nxLanAddresses().then((ips) {
       if (mounted) setState(() => _lanIps = ips);
     });
@@ -84,7 +98,15 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
         _step = s;
       });
 
-  void _back() => setState(() {
+  void _back() {
+    if (widget.serverOnly && _history.isEmpty) {
+      widget.onDone();
+      return;
+    }
+    _back0();
+  }
+
+  void _back0() => setState(() {
         _step = _history.isEmpty ? _Step.choose : _history.removeLast();
         _serverError = null;
         _authError = null;
@@ -93,8 +115,10 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
 
   Future<void> _finish() async {
     // IP access is on by default (LAN addresses only, see src/nexdesk.rs).
-    await bind.mainSetOption(key: kOptionDirectServer, value: 'Y');
-    await bind.mainSetLocalOption(key: kNxOnboarded, value: 'Y');
+    if (!widget.serverOnly) {
+      await bind.mainSetOption(key: kOptionDirectServer, value: 'Y');
+      await bind.mainSetLocalOption(key: kNxOnboarded, value: 'Y');
+    }
     widget.onDone();
   }
 

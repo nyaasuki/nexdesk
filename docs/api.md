@@ -29,7 +29,7 @@
 | GET | `/api/nx/me` | ✓ | 当前用户 |
 | POST | `/api/nx/password` | ✓ | `{old_password, new_password}`，其他设备上的登录全部失效 |
 | GET | `/api/nx/devices` | ✓ | 我的设备（自己的 + 管理员分享给我的） |
-| PATCH | `/api/nx/devices/:id` | ✓ | 改名 `{alias}` |
+| PATCH 或 PUT | `/api/nx/devices/:id` | ✓ | 改名 `{alias}` |
 | DELETE | `/api/nx/devices/:id` | ✓ | 从列表移除（在那台设备上重新登录会回来） |
 | GET | `/api/nx/keychain` | ✓ | `{version, blob (base64), updated_at}`，没有时 `version: 0, blob: null` |
 | PUT | `/api/nx/keychain` | ✓ | `{version: 上次读到的版本, blob}`；别的设备先改了会返回 409，重新读取合并后再存 |
@@ -61,7 +61,7 @@
 |---|---|---|
 | GET | `/api/nx/admin/users` | 所有账号 |
 | POST | `/api/nx/admin/users` | 直接开号 `{username, password, display_name?, is_admin?}` |
-| PATCH | `/api/nx/admin/users/:id` | `{display_name?, is_admin?, disabled?, password?}`；停用或改密码会让该账号所有登录失效；不能去掉最后一个管理员 |
+| PATCH 或 PUT | `/api/nx/admin/users/:id` | `{display_name?, is_admin?, disabled?, password?}`；停用或改密码会让该账号所有登录失效；不能去掉最后一个管理员 |
 | DELETE | `/api/nx/admin/users/:id` | 删除账号（不能删自己、不能删最后一个管理员） |
 | GET | `/api/nx/admin/invites` | 注册邀请列表（`state`: active / used / expired） |
 | POST | `/api/nx/admin/invites` | `{note?}` → `{id, code, expires_at}`；邀请码只在这里出现一次 |
