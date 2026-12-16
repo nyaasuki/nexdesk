@@ -63,10 +63,7 @@ const Map<String, (String, String)> _texts = {
   ),
   'guest.toosoon': ('刚刚已经求助过，请稍等一分钟。', 'You just asked; wait a minute.'),
   'guest.starting': ('正在连接 {0} 的服务器…', 'Connecting to {0}\'s server…'),
-  'guest.note': (
-    '协助期间，这台电脑暂时使用对方的服务器',
-    'During help, this computer uses their server'
-  ),
+  'guest.note': ('暂时连接上对方的服务器', 'Temporarily connected to their server'),
 
   // help entries on this computer
   'help.dock': ('求助', 'Ask for help'),
