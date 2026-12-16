@@ -215,6 +215,34 @@ Future<List<String>> nxLanAddresses() async {
   }
 }
 
+/// A call to the signed-in server's API, `path` starting with `/api/`.
+Future<Map<String, dynamic>> nxApiCall(String method, String path,
+        [Map<String, dynamic>? body]) =>
+    _authed(method, path, body);
+
+/// A call to another server's API without signing in (assist links).
+Future<Map<String, dynamic>> nxPublicPost(
+    String api, String path, Map<String, dynamic> body,
+    {String? bearer}) async {
+  final headers = {'Content-Type': 'application/json'};
+  if (bearer != null) headers['Authorization'] = 'Bearer $bearer';
+  final resp = await http.post(Uri.parse('$api$path'),
+      headers: headers, body: jsonEncode(body));
+  if (resp.statusCode == 404) throw NxApiException(nxT('assist_invalid'));
+  if (resp.statusCode == 429) throw NxApiException(nxT('assist_toosoon'));
+  return _decode(resp);
+}
+
+/// The key of the server whose API is at [api].
+Future<String> nxServerKey(String api) async {
+  final resp = await http.get(Uri.parse('$api/api/nx/info'));
+  final body = await _decode(resp);
+  if (body['product'] != 'nexdesk') {
+    throw NxApiException(nxT('srv_not_nexdesk'));
+  }
+  return (body['key'] ?? '').toString();
+}
+
 Future<Map<String, dynamic>> nxAdminCall(String method, String path,
         [Map<String, dynamic>? body]) =>
     _authed(method, '/api/nx/admin$path', body);
@@ -241,15 +269,17 @@ Future<Map<String, dynamic>> _authed(String method, String path,
   return _decode(resp);
 }
 
-/// Devices the signed-in account can see, as the server lists them.
-Future<(List<Map<String, dynamic>>, int)> nxFetchDevices() async {
+/// Devices the signed-in account can see, as the server lists them, and
+/// computers waiting for me through my assist and help links.
+Future<(List<Map<String, dynamic>>, List<Map<String, dynamic>>, int)>
+    nxFetchDevices() async {
   final body = await _authed('GET', '/api/nx/devices');
-  final list = (body['devices'] as List? ?? [])
-      .whereType<Map<String, dynamic>>()
-      .toList();
+  List<Map<String, dynamic>> list(String key) =>
+      (body[key] as List? ?? []).whereType<Map<String, dynamic>>().toList();
   final now = body['server_time'];
   return (
-    list,
+    list('devices'),
+    list('guests'),
     now is int ? now : DateTime.now().millisecondsSinceEpoch ~/ 1000
   );
 }

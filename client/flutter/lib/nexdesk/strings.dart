@@ -73,6 +73,14 @@ const Map<String, (String, String)> _strings = {
     '连不上这台服务器。请检查地址，以及服务器的 21114 端口或 HTTPS 是否开放。',
     'Can\'t reach this server. Check the address and that port 21114 or HTTPS is open.'
   ),
+  'assist_invalid': (
+    '这个链接已失效，请让对方重新发一个。',
+    'This link no longer works. Ask for a new one.'
+  ),
+  'assist_toosoon': (
+    '刚刚已经求助过，请稍等一分钟。',
+    'You just asked for help; wait a minute.'
+  ),
   'srv_not_nexdesk': (
     '这个地址不是 nexdesk 服务器。',
     'This address is not a nexdesk server.'

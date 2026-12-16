@@ -260,6 +260,39 @@ pub async fn redeem(
     }
 }
 
+#[derive(Deserialize)]
+pub struct PeekReq {
+    code: String,
+}
+
+/// Who a link belongs to, without using it: the app shows "Ask 岛风 for
+/// help" before a help link is added. Says no more than the link's web page.
+pub async fn peek(
+    Extension(app): Extension<AppRef>,
+    ClientIp(ip): ClientIp,
+    ContentLengthLimit(Json(req)): Body<PeekReq>,
+) -> ApiResult<Json<Value>> {
+    let ip = ip.to_string();
+    app.ip_limiter.check(&ip).map_err(ApiError::too_many)?;
+    app.code_limiter.check("*").map_err(ApiError::too_many)?;
+    match app
+        .store
+        .open_assist(&util::sha256(&util::normalize_code(&req.code)))
+        .await?
+    {
+        Some((a, owner)) => Ok(Json(json!({
+            "kind": a.kind,
+            "helper": display_name(&owner),
+            "helper_username": owner.username,
+        }))),
+        None => {
+            app.ip_limiter.fail(&ip);
+            app.code_limiter.fail("*");
+            Err(ApiError::not_found())
+        }
+    }
+}
+
 /// The guest ends the session (the "Disconnect" button), after which nobody
 /// can connect to it through this server.
 pub async fn end(Extension(app): Extension<AppRef>, headers: HeaderMap) -> ApiResult<Json<Value>> {

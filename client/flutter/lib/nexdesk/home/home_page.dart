@@ -14,6 +14,10 @@ import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../assist/assist_link.dart';
+import '../assist/assist_service.dart';
+import '../assist/assist_strings.dart';
+import '../assist/assist_views.dart';
 import '../onboarding_page.dart';
 import '../server_api.dart';
 import '../strings.dart';
@@ -45,6 +49,9 @@ class _NxHomePageState extends State<NxHomePage> {
   List<String> _myIps = [];
 
   List<Map<String, dynamic>> _serverDevices = [];
+
+  /// Computers waiting for me through my assist and help links.
+  List<Map<String, dynamic>> _guests = [];
   int _serverTime = 0;
   bool _signedOut = false;
   String? _serverError;
@@ -62,6 +69,9 @@ class _NxHomePageState extends State<NxHomePage> {
   String t(String key, [List<Object> args = const []]) =>
       nxHomeT(_zh, key, args);
 
+  String ta(String key, [List<Object> args = const []]) =>
+      nxAssistT(_zh, key, args);
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +84,10 @@ class _NxHomePageState extends State<NxHomePage> {
     _refresh();
     _timer = Timer.periodic(_kRefresh, (_) => _tick());
     _userWorker = ever(gFFI.userModel.userName, (_) => _refresh());
+    NxAssist.session.addListener(_assistChanged);
+    NxAssist.helpEntries.addListener(_changed);
+    NxAssist.pending.addListener(_openPending);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPending());
   }
 
   @override
@@ -82,11 +96,37 @@ class _NxHomePageState extends State<NxHomePage> {
     _userWorker?.dispose();
     gFFI.recentPeersModel.removeListener(_changed);
     gFFI.lanPeersModel.removeListener(_lanChanged);
+    NxAssist.session.removeListener(_assistChanged);
+    NxAssist.helpEntries.removeListener(_changed);
+    NxAssist.pending.removeListener(_openPending);
     super.dispose();
   }
 
   void _changed() {
     if (mounted) setState(() {});
+  }
+
+  void _assistChanged() {
+    _reloadLocal().then((_) => _refresh());
+  }
+
+  /// A help link the app was opened with (the web page's big button).
+  Future<void> _openPending() async {
+    final link = NxAssist.pending.value;
+    if (link == null || !mounted) return;
+    NxAssist.pending.value = null;
+    await _startAssist(link);
+  }
+
+  Future<void> _startAssist(NxAssistLink link) async {
+    try {
+      showToast(ta('guest.starting', [link.server]));
+      await NxAssist.start(link);
+    } on NxApiException catch (e) {
+      showToast(ta('guest.failed', [e.message]));
+    } catch (e) {
+      showToast(ta('guest.failed', ['$e']));
+    }
   }
 
   void _lanChanged() {
@@ -121,6 +161,11 @@ class _NxHomePageState extends State<NxHomePage> {
 
   void _tick() {
     _ticks++;
+    if (NxAssist.session.value != null) {
+      // Keep the minutes left on the assist panel current.
+      if (mounted) setState(() {});
+      return;
+    }
     _refresh();
     final ids =
         gFFI.recentPeersModel.peers.take(_kRecentMax).map((p) => p.id).toList();
@@ -129,6 +174,9 @@ class _NxHomePageState extends State<NxHomePage> {
   }
 
   Future<void> _refresh() async {
+    // While being helped this computer uses the helper's server, and has
+    // put its own sign-in aside.
+    if (NxAssist.session.value != null) return;
     if (_host.isEmpty &&
         bind.mainGetOptionSync(key: 'custom-rendezvous-server').isEmpty) {
       return;
@@ -143,10 +191,11 @@ class _NxHomePageState extends State<NxHomePage> {
       return;
     }
     try {
-      final (list, now) = await nxFetchDevices();
+      final (list, guests, now) = await nxFetchDevices();
       if (!mounted) return;
       setState(() {
         _serverDevices = list;
+        _guests = guests;
         _serverTime = now;
         _signedOut = false;
         _serverError = null;
@@ -259,6 +308,29 @@ class _NxHomePageState extends State<NxHomePage> {
     final groups = <NxGroup>[];
     final known = <String>{};
     final isAdmin = gFFI.userModel.isAdmin.value;
+    if (_guests.isNotEmpty && !_signedOut) {
+      groups.add(NxGroup(
+        id: 'temp',
+        name: ta('group.temp'),
+        role: ta('group.temp'),
+        note: ta('group.temp.note'),
+        devices: [
+          for (final g in _guests)
+            NxDevice(
+              id: '${g['id']}',
+              name: '${g['note'] ?? ''}'.isNotEmpty
+                  ? '${g['note']}'
+                  : '${g['hostname'] ?? g['id']}',
+              os: '${g['hostname'] ?? ''}',
+              platform: _platform('${g['platform'] ?? ''}'),
+              status:
+                  g['status'] == 'online' ? NxStatus.online : NxStatus.offline,
+              meta: ta(g['kind'] == 'help' ? 'temp.asking' : 'temp.waiting'),
+            ),
+        ],
+      ));
+      known.addAll(_guests.map((g) => '${g['id']}'));
+    }
     if (_host.isNotEmpty) {
       final devices = _serverDevices.map(_fromServer).toList();
       known.addAll(devices.map((d) => d.id));
@@ -477,10 +549,109 @@ class _NxHomePageState extends State<NxHomePage> {
                     style: nxText(context,
                         size: 12, color: NxColors.of(context).muted)),
               ],
+              if (_host.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Divider(height: 1, color: NxColors.of(context).border),
+                const SizedBox(height: 16),
+                Text(ta('others.title'),
+                    style: nxText(context, size: 15, weight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                NxHelpOthers(
+                  zh: _zh,
+                  signedIn: gFFI.userModel.isLogin && !_signedOut,
+                  load: nxMyLinks,
+                  create: nxCreateLink,
+                  revoke: nxRevokeLink,
+                  copy: (text) {
+                    Clipboard.setData(ClipboardData(text: text));
+                    showToast(ta('common.copied'));
+                  },
+                ),
+              ],
             ],
           ),
         );
       },
+    );
+  }
+
+  Future<void> _addMenu(Offset at) async {
+    final choice = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(at.dx - 140, at.dy - 130, at.dx, at.dy),
+      items: [
+        PopupMenuItem(
+            value: 'server',
+            height: 56,
+            child: NxMenuRow(
+                icon: Icons.dns_outlined,
+                title: ta('add.server'),
+                note: ta('add.server.note'))),
+        PopupMenuItem(
+            value: 'help',
+            height: 56,
+            child: NxMenuRow(
+                icon: Icons.pan_tool_outlined,
+                title: ta('help.add.menu'),
+                note: ta('help.add.menu.note'))),
+      ],
+    );
+    if (!mounted) return;
+    if (choice == 'server') {
+      _openAdd();
+    } else if (choice == 'help') {
+      await _addHelp();
+    }
+  }
+
+  Future<void> _addHelp() async {
+    final clip = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+    if (!mounted) return;
+    final entry = await showDialog<NxHelpEntry>(
+      context: context,
+      builder: (_) => NxAddHelpDialog(
+        zh: _zh,
+        peek: NxAssist.peek,
+        initial: NxAssistLink.parse(clip) != null ? clip.trim() : '',
+      ),
+    );
+    if (entry == null) return;
+    NxAssist.addHelp(entry);
+    showToast(ta('help.added', [entry.helper]));
+  }
+
+  void _helpList() {
+    showDialog(
+      context: context,
+      builder: (context) => ValueListenableBuilder<List<NxHelpEntry>>(
+        valueListenable: NxAssist.helpEntries,
+        builder: (context, entries, _) => NxDialog(
+          title: ta('help.title'),
+          actions: [
+            NxButton(
+                label: ta('help.add.menu'),
+                kind: NxButtonKind.ghost,
+                icon: Icons.add,
+                onPressed: () {
+                  Navigator.pop(context);
+                  _addHelp();
+                }),
+            NxButton(
+                label: ta('common.close'),
+                kind: NxButtonKind.outline,
+                onPressed: () => Navigator.pop(context)),
+          ],
+          child: NxHelpList(
+            zh: _zh,
+            entries: entries,
+            onAsk: (e) {
+              Navigator.pop(context);
+              _startAssist(e.link);
+            },
+            onRemove: NxAssist.removeHelp,
+          ),
+        ),
+      ),
     );
   }
 
@@ -530,22 +701,35 @@ class _NxHomePageState extends State<NxHomePage> {
       gFFI.userModel.isAdmin.value;
       final data = _data();
       if (_admin && !data.isAdmin) _admin = false;
+      final guest = NxAssist.session.value;
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       return NxHomeView(
         data: data,
-        page: _admin
-            ? NxAdminPage(
-                key: ValueKey(_host),
+        page: guest != null
+            ? NxGuestPanel(
                 zh: _zh,
-                host: _host,
-                myName: gFFI.userModel.userName.value,
-                onSignedOut: () {
-                  setState(() => _admin = false);
-                  _refresh();
+                helper: guest.helper,
+                kind: guest.kind,
+                minutesLeft: ((guest.expiresAt - now) / 60).ceil(),
+                onEnd: () async {
+                  await NxAssist.end();
+                  showToast(ta('guest.ended'));
                 },
-                call: nxAdminCall,
-                toast: showToast,
               )
-            : null,
+            : _admin
+                ? NxAdminPage(
+                    key: ValueKey(_host),
+                    zh: _zh,
+                    host: _host,
+                    myName: gFFI.userModel.userName.value,
+                    onSignedOut: () {
+                      setState(() => _admin = false);
+                      _refresh();
+                    },
+                    call: nxAdminCall,
+                    toast: showToast,
+                  )
+                : null,
         onDevices: () {
           setState(() => _admin = false);
           _refresh();
@@ -561,7 +745,8 @@ class _NxHomePageState extends State<NxHomePage> {
           onAssist: _assist,
           onAdmin: () => setState(() => _admin = true),
           onSettings: () => DesktopTabPage.onAddSetting(),
-          onAdd: () => _openAdd(),
+          onAdd: _addMenu,
+          onHelp: NxAssist.helpEntries.value.isEmpty ? null : _helpList,
           onAccount: _account,
           onManage: (_) => setState(() => _admin = true),
         ),

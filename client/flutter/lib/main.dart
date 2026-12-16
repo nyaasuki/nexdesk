@@ -6,6 +6,7 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/nexdesk/assist/assist_service.dart';
 import 'package:flutter_hbb/common/widgets/overlay.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/pages/install_page.dart';
@@ -140,6 +141,9 @@ void runMainApp(bool startService) async {
     gFFI.serverModel.startService();
   }
   await Future.wait([gFFI.abModel.loadCache(), gFFI.groupModel.loadCache()]);
+  // nexdesk: put back this computer's own server after an assist session
+  // the app did not get to end, before anything signs in.
+  await NxAssist.recoverOnStart();
   gFFI.userModel.refreshCurrentUser();
   runApp(App());
 
