@@ -64,7 +64,7 @@ pub fn sha256(s: &str) -> Vec<u8> {
 /// trust only proxies on loopback or a private network, e.g. Caddy or Nginx on
 /// the same host or in the same Docker network; a client on the internet
 /// cannot fake its address this way).
-fn trust_proxy(peer: IpAddr) -> bool {
+pub fn trust_proxy(peer: IpAddr) -> bool {
     match std::env::var("TRUST_PROXY")
         .unwrap_or_default()
         .to_lowercase()

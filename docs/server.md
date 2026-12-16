@@ -52,8 +52,10 @@ server {
     listen 443 ssl;
     server_name desk.example.com;
     # ssl_certificate ... 按你现有的配置
-    location /api/ {
+    location / {
         proxy_pass http://127.0.0.1:21114;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Real-IP $remote_addr;
     }
@@ -71,6 +73,10 @@ server {
 | `API_ADDR` | `0.0.0.0:21114` | 账户 API 监听地址 |
 | `NX_DB_URL` | `sqlite://./nexdesk.sqlite3` | 账户数据库位置 |
 | `TRUST_PROXY` | `auto` | 是否相信 `X-Forwarded-For`。`auto`：只相信来自本机或内网的代理；`yes` / `no` 强制 |
+| `NX_PUBLIC_URL` | 按请求自动判断 | 协助链接里用的地址，例如 `https://desk.example.com`。反向代理没有传 `Host` / `X-Forwarded-Proto` 时手动设置 |
+| `ALWAYS_USE_RELAY` | `Y` | 不在同一局域网的连接一律走中转（同一局域网照样直连）。`N` 恢复原版的公网打洞 |
+| `NX_ALLOW_ANONYMOUS` | `N` | `Y`：没登录本服务器账号的人也能通过服务器发起连接（原版行为） |
+| `NX_DOWNLOAD_URL` | GitHub Releases | 协助网页上“下载 nexdesk”按钮的地址 |
 
 ## 5. 安全设计摘要
 
@@ -78,5 +84,7 @@ server {
 - 密码用 bcrypt 存储；登录令牌是随机生成的，数据库里只存它的哈希。
 - 登录、初始化码、邀请码都有失败次数限制：同一 IP 10 分钟内错 10 次、同一账号错 5 次，锁 15 分钟。
 - 设备只有在用自己的机器码向这台服务器注册过之后，才能上报信息或被登录账号认领，别人无法冒充。
+- 只有本服务器的账号能通过服务器发起连接；通过协助链接进来的电脑只有链接主人能连，每次连接对方都要点“允许”。
+- 不在同一局域网的连接默认走服务器中转，双方看不到对方的 IP；中转流量大约每小时几百 MB。
 - 服务器钥匙串（你用过的其他服务器和凭证）在 APP 里加密后才上传，服务器只存一团看不懂的数据。
 - 服务端不会连接 RustDesk 官方的任何服务器（去掉了原版的更新检查）。

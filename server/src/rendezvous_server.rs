@@ -153,10 +153,13 @@ impl RendezvousServer {
         let mut listener2 = create_tcp_listener(nat_port).await?;
         let mut listener3 = create_tcp_listener(ws_port).await?;
         let test_addr = std::env::var("TEST_HBBS").unwrap_or_default();
+        // nexdesk: relay by default (devices on the same LAN still connect
+        // directly; hole punching over the internet is unreliable and shows
+        // both sides each other's IP). ALWAYS_USE_RELAY=N turns it off.
         if std::env::var("ALWAYS_USE_RELAY")
-            .unwrap_or_default()
+            .unwrap_or_else(|_| "Y".to_owned())
             .to_uppercase()
-            == "Y"
+            != "N"
         {
             ALWAYS_USE_RELAY.store(true, Ordering::SeqCst);
         }
@@ -497,6 +500,12 @@ impl RendezvousServer {
                     if let Some(sink) = sink.take() {
                         self.tcp_punch.lock().await.insert(try_into_v4(addr), sink);
                     }
+                    // nexdesk: same gate as punch hole requests.
+                    if crate::nx_api::may_connect(&rf.id, &rf.token).await
+                        != crate::nx_api::Gate::Allow
+                    {
+                        return true;
+                    }
                     if let Some(peer) = self.pm.get_in_memory(&rf.id).await {
                         let mut msg_out = RendezvousMessage::new();
                         rf.socket_addr = AddrMangle::encode(addr).into();
@@ -689,6 +698,23 @@ impl RendezvousServer {
                 ..Default::default()
             });
             return Ok((msg_out, None));
+        }
+        // nexdesk: who may reach which device through this server
+        // (see nx_api::assist::may_connect).
+        match crate::nx_api::may_connect(&ph.id, &ph.token).await {
+            crate::nx_api::Gate::Allow => {}
+            gate => {
+                let mut msg_out = RendezvousMessage::new();
+                let mut res = PunchHoleResponse {
+                    failure: punch_hole_response::Failure::ID_NOT_EXIST.into(),
+                    ..Default::default()
+                };
+                if gate == crate::nx_api::Gate::SignIn {
+                    res.other_failure = "请先在 nexdesk 里登录这台服务器的账号，再发起连接。".to_owned();
+                }
+                msg_out.set_punch_hole_response(res);
+                return Ok((msg_out, None));
+            }
         }
         let id = ph.id;
         // punch hole request from A, relay to B,

@@ -70,7 +70,33 @@
 | PUT | `/api/nx/admin/devices/:id/access` | `{user_ids}`：除了主人外，还有谁能看到这台设备 |
 | GET | `/api/nx/admin/login-log` | 最近 200 条登录记录 |
 
+## 协助链接和求助入口
+
+一次性**协助链接**（`kind: "once"`）30 分钟内可打开、只能用一次，用完后链接主人可在 2 小时内连接对方。
+长期**求助入口**（`kind: "help"`）一直有效，直到撤销；每次求助开放 30 分钟，同一入口 1 分钟内只能求助 1 次。
+两种都只给对方一个临时访客令牌，永远不是账号。
+
+| 方法 | 路径 | 登录 | 说明 |
+|---|---|---|---|
+| POST | `/api/nx/assist` | ✓ | `{kind: "once" \| "help", note?}` → `{id, code, url, expires_at, ...}`；每人最多 5 个有效协助链接、10 个求助入口 |
+| GET | `/api/nx/assist` | ✓ | 我的链接。求助入口带 `url` 可再次复制；协助链接的码只在生成时出现一次 |
+| DELETE | `/api/nx/assist/:id` | ✓ | 撤销链接，通过它进来的电脑立刻不能再被连接 |
+| POST | `/api/nx/guest/redeem` | – | 被协助的 APP 调用：`{code, id, hostname?, platform?}` → `{token, kind, helper, helper_username, expires_at}`。和邀请码共用失败次数限制 |
+| POST | `/api/nx/guest/end` | 访客令牌 | 被协助的人点“断开”，之后谁都连不上这台电脑 |
+| GET | `/a/:code` | – | 给对方看的网页，大按钮通过 `nexdesk://nx/assist?server=…&api=…&key=…&code=…` 唤起 APP |
+
+`GET /api/nx/devices` 另外返回 `guests`：正在等我连接的电脑（“临时协助”分组），每项 `{id, kind, note, hostname, platform, since, expires_at, status}`。
+
+## 谁能通过服务器发起连接
+
+信令服务器在转发连接请求前检查请求里带的登录令牌（客户端本来就会带上）：
+
+- 通过链接进来的电脑：只有链接的主人能连，且只在求助或协助有效期内；其他人一律当作“ID 不存在”。
+- 其他设备：只有这台服务器上的账号能发起连接。服务器公钥会出现在每个协助链接里，所以不能再靠“知道公钥”来挡人。设 `NX_ALLOW_ANONYMOUS=Y` 可恢复原版行为。
+
 ## 还没做（后续 PR）
+
+- 下载代理：网页上的下载按钮现在指向 GitHub Releases，之后改成由服务器转发，并让 Windows 安装包自带服务器和协助码
 
 - 头像上传、设备桌面缩略图上传
 - 两步验证、新设备登录确认
