@@ -312,8 +312,7 @@ class _NxHomePageState extends State<NxHomePage> {
       groups.add(NxGroup(
         id: 'temp',
         name: ta('group.temp'),
-        role: ta('group.temp'),
-        note: ta('group.temp.note'),
+        role: '',
         devices: [
           for (final g in _guests)
             NxDevice(
@@ -702,7 +701,6 @@ class _NxHomePageState extends State<NxHomePage> {
       final data = _data();
       if (_admin && !data.isAdmin) _admin = false;
       final guest = NxAssist.session.value;
-      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       return NxHomeView(
         data: data,
         page: guest != null
@@ -710,7 +708,6 @@ class _NxHomePageState extends State<NxHomePage> {
                 zh: _zh,
                 helper: guest.helper,
                 kind: guest.kind,
-                minutesLeft: ((guest.expiresAt - now) / 60).ceil(),
                 onEnd: () async {
                   await NxAssist.end();
                   showToast(ta('guest.ended'));

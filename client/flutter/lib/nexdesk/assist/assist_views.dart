@@ -15,7 +15,6 @@ class NxGuestPanel extends StatelessWidget {
 
   /// "help": they asked for help; "once": they opened a help link.
   final String kind;
-  final int minutesLeft;
   final VoidCallback onEnd;
 
   const NxGuestPanel({
@@ -23,7 +22,6 @@ class NxGuestPanel extends StatelessWidget {
     required this.zh,
     required this.helper,
     required this.kind,
-    required this.minutesLeft,
     required this.onEnd,
   });
 
@@ -63,11 +61,6 @@ class NxGuestPanel extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: nxText(context,
                       size: 26, weight: FontWeight.w700, letterSpacing: -0.4)),
-              const SizedBox(height: 10),
-              Text(t('guest.wait.body'),
-                  textAlign: TextAlign.center,
-                  style:
-                      nxText(context, size: 15, color: c.muted, height: 1.6)),
               const SizedBox(height: 28),
               NxButton(
                 label: t('guest.end'),
@@ -76,11 +69,7 @@ class NxGuestPanel extends StatelessWidget {
                 height: 44,
                 onPressed: onEnd,
               ),
-              const SizedBox(height: 16),
-              if (minutesLeft > 0)
-                Text(nxAssistT(zh, 'guest.expires', [minutesLeft]),
-                    style: nxText(context, size: 13, color: c.muted)),
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -231,9 +220,6 @@ class _NxHelpOthersState extends State<NxHelpOthers> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(t('others.body'),
-            style: nxText(context, size: 13, color: c.muted, height: 1.5)),
-        const SizedBox(height: 14),
         NxField(
             label: t('others.note.title'),
             hint: t('others.note.hint'),
@@ -298,7 +284,7 @@ class _NxHelpOthersState extends State<NxHelpOthers> {
   Widget _linkRow(BuildContext context, NxMyLink l) {
     final c = NxColors.of(context);
     final state = l.isHelp
-        ? t('others.state.help')
+        ? ''
         : l.usedAt != null
             ? t('others.state.used')
             : t('others.state.waiting');
@@ -322,7 +308,10 @@ class _NxHelpOthersState extends State<NxHelpOthers> {
                     overflow: TextOverflow.ellipsis,
                     style: nxText(context, size: 13, weight: FontWeight.w600)),
                 Text(
-                    '${t(l.isHelp ? 'others.kind.help' : 'others.kind.once')} · $state',
+                    [
+                      t(l.isHelp ? 'others.kind.help' : 'others.kind.once'),
+                      if (state.isNotEmpty) state,
+                    ].join(' · '),
                     style: nxText(context, size: 12, color: c.muted)),
               ],
             ),

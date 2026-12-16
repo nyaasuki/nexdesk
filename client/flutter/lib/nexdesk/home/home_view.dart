@@ -662,20 +662,23 @@ class _NxHomeViewState extends State<NxHomeView> {
               const SizedBox(width: 6),
               Text(g.name,
                   style: nxText(context, size: 15, weight: FontWeight.w600)),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                decoration: BoxDecoration(
-                  color: g.primary ? c.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: g.primary ? c.primary : c.border),
+              if (g.role.isNotEmpty) ...[
+                const SizedBox(width: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: g.primary ? c.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: g.primary ? c.primary : c.border),
+                  ),
+                  child: Text(g.role,
+                      style: nxText(context,
+                          size: 12,
+                          weight: FontWeight.w500,
+                          color: g.primary ? c.primaryFg : c.muted)),
                 ),
-                child: Text(g.role,
-                    style: nxText(context,
-                        size: 12,
-                        weight: FontWeight.w500,
-                        color: g.primary ? c.primaryFg : c.muted)),
-              ),
+              ],
               if (g.host.isNotEmpty) ...[
                 const SizedBox(width: 10),
                 Flexible(

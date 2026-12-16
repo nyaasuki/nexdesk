@@ -32,8 +32,8 @@ void main() {
       expect(NxAssistLink.parse('https://example.com/a/<x>'), isNull);
       expect(NxAssistLink.parse('nexdesk://connection/new/123'), isNull);
       expect(
-          NxAssistLink.fromAppUri(
-              Uri.parse('nexdesk://nx/assist?api=javascript:alert(1)&code=AAAA')),
+          NxAssistLink.fromAppUri(Uri.parse(
+              'nexdesk://nx/assist?api=javascript:alert(1)&code=AAAA')),
           isNull);
     });
 
@@ -53,13 +53,8 @@ void main() {
   testWidgets('the helped person sees who can connect', (tester) async {
     var ended = false;
     await tester.pumpWidget(_app(NxGuestPanel(
-        zh: true,
-        helper: '岛风',
-        kind: 'help',
-        minutesLeft: 29,
-        onEnd: () => ended = true)));
+        zh: true, helper: '岛风', kind: 'help', onEnd: () => ended = true)));
     expect(find.text('已向 岛风 求助'), findsOneWidget);
-    expect(find.text('还剩 29 分钟'), findsOneWidget);
     await tester.tap(find.text('结束协助'));
     expect(ended, isTrue);
   });
@@ -96,11 +91,11 @@ void main() {
     await tester.pump();
     expect(find.text('给妈妈'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '给爸爸');
-    await tester.tap(find.text('生成协助链接'));
+    await tester.tap(find.text('生成一个 30 分钟内有效的一次性链接'));
     await tester.pumpAndSettle();
     expect(made, ['once:给爸爸']);
     expect(find.textContaining('https://h/a/NEW1-CODE'), findsOneWidget);
-    await tester.tap(find.text('复制这段话'));
+    await tester.tap(find.text('复制'));
     expect(copied, contains('30 分钟内有效'));
   });
 
