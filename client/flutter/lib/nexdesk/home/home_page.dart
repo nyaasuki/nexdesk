@@ -121,12 +121,20 @@ class _NxHomePageState extends State<NxHomePage> {
   Future<void> _startAssist(NxAssistLink link) async {
     try {
       showToast(ta('guest.starting', [link.server]));
-      await NxAssist.start(link);
+      final s = await NxAssist.start(link);
+      // Came to help: go straight to their computer.
+      if (s.controls) _connectHelped();
     } on NxApiException catch (e) {
       showToast(ta('guest.failed', [e.message]));
     } catch (e) {
       showToast(ta('guest.failed', ['$e']));
     }
+  }
+
+  void _connectHelped() {
+    final s = NxAssist.session.value;
+    if (s == null || !s.controls || s.target.isEmpty || !mounted) return;
+    connect(context, s.target);
   }
 
   void _lanChanged() {
@@ -708,6 +716,7 @@ class _NxHomePageState extends State<NxHomePage> {
                 zh: _zh,
                 helper: guest.helper,
                 kind: guest.kind,
+                onConnect: _connectHelped,
                 onEnd: () async {
                   await NxAssist.end();
                   showToast(ta('guest.ended'));

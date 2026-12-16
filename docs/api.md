@@ -78,10 +78,10 @@
 
 | 方法 | 路径 | 登录 | 说明 |
 |---|---|---|---|
-| POST | `/api/nx/assist` | ✓ | `{kind: "once" \| "help", note?}` → `{id, code, url, expires_at, ...}`；每人最多 5 个有效协助链接、10 个求助入口 |
+| POST | `/api/nx/assist` | ✓ | `{kind: "once" \| "control" \| "help", note?, id?}` → `{id, code, url, expires_at, ...}`。`control` 是“请别人帮我”：`id` 必须是自己账号下的这台电脑，对方只能连它。每人最多 5 个有效一次性链接（两个方向合计）、10 个求助入口 |
 | GET | `/api/nx/assist` | ✓ | 我的链接。求助入口带 `url` 可再次复制；协助链接的码只在生成时出现一次 |
 | DELETE | `/api/nx/assist/:id` | ✓ | 撤销链接，通过它进来的电脑立刻不能再被连接 |
-| POST | `/api/nx/guest/redeem` | – | 被协助的 APP 调用：`{code, id, hostname?, platform?}` → `{token, kind, helper, helper_username, expires_at}`。和邀请码共用失败次数限制 |
+| POST | `/api/nx/guest/redeem` | – | 被协助的 APP 调用：`{code, id, hostname?, platform?}` → `{token, kind, helper, helper_username, expires_at, target}`。`kind` 为 `control` 时，APP 把 `token` 随连接请求发出，只能连 `target` 这一台。和邀请码共用失败次数限制 |
 | POST | `/api/nx/guest/peek` | – | `{code}` → `{kind, helper, helper_username}`，只查看不使用（APP 添加求助入口前显示“向 岛风 求助”）。和网页一样受失败次数限制 |
 | POST | `/api/nx/guest/end` | 访客令牌 | 被协助的人点“断开”，之后谁都连不上这台电脑 |
 | GET | `/a/:code` | – | 给对方看的网页，大按钮通过 `nexdesk://nx/assist?server=…&api=…&key=…&code=…` 唤起 APP |

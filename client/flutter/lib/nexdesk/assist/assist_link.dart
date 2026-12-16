@@ -118,12 +118,20 @@ class NxGuestSession {
   final String token;
   final int expiresAt;
 
+  /// For "control": the helper's computer that this one may connect to.
+  final String target;
+
   const NxGuestSession(
       {required this.link,
       required this.helper,
       required this.kind,
       required this.token,
-      required this.expiresAt});
+      required this.expiresAt,
+      this.target = ''});
+
+  /// This computer came to control the link owner's computer, rather than
+  /// to be helped.
+  bool get controls => kind == 'control';
 
   Map<String, dynamic> toJson() => {
         'link': link.toJson(),
@@ -131,6 +139,7 @@ class NxGuestSession {
         'kind': kind,
         'token': token,
         'expires_at': expiresAt,
+        'target': target,
       };
 
   static NxGuestSession? fromJson(dynamic j) {
@@ -143,6 +152,7 @@ class NxGuestSession {
       kind: '${j['kind'] ?? ''}',
       token: '${j['token'] ?? ''}',
       expiresAt: j['expires_at'] is int ? j['expires_at'] as int : 0,
+      target: '${j['target'] ?? ''}',
     );
   }
 }

@@ -13,9 +13,11 @@ class NxGuestPanel extends StatelessWidget {
   final bool zh;
   final String helper;
 
-  /// "help": they asked for help; "once": they opened a help link.
+  /// "help": they asked for help; "once": they opened a help link;
+  /// "control": they came to help `helper`, and connect with [onConnect].
   final String kind;
   final VoidCallback onEnd;
+  final VoidCallback? onConnect;
 
   const NxGuestPanel({
     super.key,
@@ -23,6 +25,7 @@ class NxGuestPanel extends StatelessWidget {
     required this.helper,
     required this.kind,
     required this.onEnd,
+    this.onConnect,
   });
 
   @override
@@ -57,11 +60,25 @@ class NxGuestPanel extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 20),
-              Text(t(kind == 'help' ? 'guest.asked.title' : 'guest.wait.title'),
+              Text(
+                  t(switch (kind) {
+                    'help' => 'guest.asked.title',
+                    'control' => 'guest.control.title',
+                    _ => 'guest.wait.title',
+                  }),
                   textAlign: TextAlign.center,
                   style: nxText(context,
                       size: 26, weight: FontWeight.w700, letterSpacing: -0.4)),
               const SizedBox(height: 28),
+              if (kind == 'control') ...[
+                NxButton(
+                  label: t('guest.connect'),
+                  icon: Icons.arrow_forward_rounded,
+                  height: 44,
+                  onPressed: onConnect,
+                ),
+                const SizedBox(height: 10),
+              ],
               NxButton(
                 label: t('guest.end'),
                 icon: Icons.close_rounded,
@@ -239,14 +256,22 @@ class _NxHelpOthersState extends State<NxHelpOthers> {
             const SizedBox(width: 10),
             Expanded(
               child: _MakeButton(
-                icon: Icons.pan_tool_outlined,
-                title: t('others.help'),
-                note: t('others.help.note'),
-                busy: _busy == 'help',
-                onTap: _busy.isEmpty ? () => _create('help') : null,
+                icon: Icons.screen_share_outlined,
+                title: t('others.control'),
+                note: t('others.control.note'),
+                busy: _busy == 'control',
+                onTap: _busy.isEmpty ? () => _create('control') : null,
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 10),
+        _MakeButton(
+          icon: Icons.pan_tool_outlined,
+          title: t('others.help'),
+          note: t('others.help.note'),
+          busy: _busy == 'help',
+          onTap: _busy.isEmpty ? () => _create('help') : null,
         ),
         if (_error != null) ...[
           const SizedBox(height: 10),
@@ -288,17 +313,21 @@ class _NxHelpOthersState extends State<NxHelpOthers> {
         : l.usedAt != null
             ? t('others.state.used')
             : t('others.state.waiting');
-    final title = l.note.isEmpty
-        ? t(l.isHelp ? 'others.kind.help' : 'others.kind.once')
-        : l.note;
+    final title = l.note.isEmpty ? t('others.kind.${l.kind}') : l.note;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration:
           BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
       child: Row(
         children: [
-          Icon(l.isHelp ? Icons.pan_tool_outlined : Icons.link_rounded,
-              size: 16, color: c.muted),
+          Icon(
+              switch (l.kind) {
+                'help' => Icons.pan_tool_outlined,
+                'control' => Icons.screen_share_outlined,
+                _ => Icons.link_rounded,
+              },
+              size: 16,
+              color: c.muted),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -309,7 +338,8 @@ class _NxHelpOthersState extends State<NxHelpOthers> {
                     style: nxText(context, size: 13, weight: FontWeight.w600)),
                 Text(
                     [
-                      t(l.isHelp ? 'others.kind.help' : 'others.kind.once'),
+                      // The title already says the kind when there is no note.
+                      if (l.note.isNotEmpty) t('others.kind.${l.kind}'),
                       if (state.isNotEmpty) state,
                     ].join(' · '),
                     style: nxText(context, size: 12, color: c.muted)),
@@ -404,8 +434,10 @@ class NxShareDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = NxColors.of(context);
     final help = kind == 'help';
-    final text =
-        nxAssistT(zh, help ? 'share.text.help' : 'share.text.once', [url]);
+    final text = nxAssistT(
+        zh,
+        'share.text.${kind == 'control' ? 'control' : help ? 'help' : 'once'}',
+        [url]);
     return NxDialog(
       title: nxAssistT(zh, help ? 'share.title.help' : 'share.title.once'),
       actions: [
