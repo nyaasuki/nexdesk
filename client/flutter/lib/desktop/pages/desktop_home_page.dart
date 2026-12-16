@@ -13,6 +13,7 @@ import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
+import 'package:flutter_hbb/nexdesk/home/home_page.dart';
 import 'package:flutter_hbb/nexdesk/onboarding_page.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
@@ -66,6 +67,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           onDone: () => setState(() => _nxOnboarding = false));
     }
     final isIncomingOnly = bind.isIncomingOnly();
+    if (!isIncomingOnly) {
+      return _buildBlock(
+          child: NxHomePage(
+              notices: Column(children: [
+        if (!bind.isOutgoingOnly()) buildPresetPasswordWarning(),
+        Obx(() => buildHelpCards(stateGlobal.updateUrl.value)),
+      ])));
+    }
     return _buildBlock(
         child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -625,6 +634,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       }
     }
 
+    if (!bind.isIncomingOnly()) {
+      return NxHelpBanner(
+          title: title,
+          content: content,
+          button: btnText,
+          onPressed: onPressed,
+          help: help,
+          link: link,
+          onClose: closeButton == true ? closeCard : null);
+    }
     return Stack(
       children: [
         Container(

@@ -1,7 +1,10 @@
 //! nexdesk additions to the RustDesk client core, kept in one file so that
 //! upstream updates merge cleanly.
 
-use hbb_common::{config::Config, log};
+use hbb_common::{
+    config::{Config, LanPeers},
+    log,
+};
 use std::{
     net::IpAddr,
     time::{Duration, Instant},
@@ -38,6 +41,26 @@ pub fn is_lan_addr(ip: IpAddr) -> bool {
             v6.is_loopback() || (s & 0xfe00) == 0xfc00 || (s & 0xffc0) == 0xfe80
         }
     }
+}
+
+/// Peers found by LAN discovery, with the addresses they answered from, as
+/// JSON `[{"id", "hostname", "username", "platform", "ips": [...]}]`. Without
+/// a server the home page connects to them by IP.
+pub fn lan_peers_json() -> String {
+    let peers: Vec<_> = LanPeers::load()
+        .peers
+        .into_iter()
+        .map(|p| {
+            serde_json::json!({
+                "id": p.id,
+                "hostname": p.hostname,
+                "username": p.username,
+                "platform": p.platform,
+                "ips": p.ip_mac.into_keys().collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    serde_json::to_string(&peers).unwrap_or_default()
 }
 
 fn rotate_hours() -> u64 {
