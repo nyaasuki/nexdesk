@@ -69,6 +69,14 @@ pub fn router(app: AppRef) -> Router {
         .route("/api/nx/admin/devices", get(admin_devices))
         .route("/api/nx/admin/devices/:id/access", put(admin_set_access))
         .route("/api/nx/admin/login-log", get(admin_login_log))
+        .route(
+            "/api/nx/assist",
+            get(super::assist::list).post(super::assist::create),
+        )
+        .route("/api/nx/assist/:id", delete(super::assist::revoke))
+        .route("/api/nx/guest/redeem", post(super::assist::redeem))
+        .route("/api/nx/guest/end", post(super::assist::end))
+        .route("/a/:code", get(super::assist::page))
         .layer(Extension(app))
 }
 
@@ -650,7 +658,8 @@ async fn my_devices(Extension(app): Extension<AppRef>, auth: Auth) -> ApiResult<
     for r in &rows {
         out.push(device_json(&app, r, auth.user.id).await);
     }
-    Ok(Json(json!({ "devices": out, "server_time": now() })))
+    let guests = super::assist::guests_json(&app, auth.user.id).await?;
+    Ok(Json(json!({ "devices": out, "guests": guests, "server_time": now() })))
 }
 
 #[derive(Deserialize)]

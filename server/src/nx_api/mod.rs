@@ -13,6 +13,7 @@
 //! The API speaks plain HTTP. Put it behind a reverse proxy (Caddy, Nginx)
 //! for HTTPS; see server/README.md.
 
+mod assist;
 mod routes;
 mod store;
 mod util;
@@ -32,6 +33,8 @@ use std::{
 };
 use store::{Store, User};
 use util::{ApiError, Limiter};
+
+pub use assist::{may_connect, Gate};
 
 pub struct App {
     store: Store,
@@ -87,6 +90,8 @@ async fn run(pm: PeerMap, key: String, rendezvous_port: i32) -> hbb_common::Resu
         user_limiter: Limiter::new(5, Duration::from_secs(600), Duration::from_secs(900)),
         code_limiter: Limiter::new(200, Duration::from_secs(600), Duration::from_secs(900)),
     });
+
+    assist::install(app.clone());
 
     {
         let app = app.clone();
