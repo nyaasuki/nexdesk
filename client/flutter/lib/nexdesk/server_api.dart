@@ -9,7 +9,10 @@ import 'package:flutter_hbb/common/hbbs/hbbs.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/utils/http_service.dart' as http;
 
+import 'api_errors.dart';
 import 'strings.dart';
+
+export 'api_errors.dart';
 
 /// What `/api/nx/info` says about a server.
 class NxServerInfo {
@@ -34,17 +37,12 @@ class NxServerInfo {
   bool get needsInsecureWarning => !isHttps && !nxIsLanHost(host);
 }
 
-class NxApiException implements Exception {
-  final String message;
-  NxApiException(this.message);
-  @override
-  String toString() => message;
-}
-
 bool nxIsLanHost(String host) {
   final ip = InternetAddress.tryParse(host);
   if (ip == null) {
-    return host == 'localhost' || host.endsWith('.local') || host.endsWith('.lan');
+    return host == 'localhost' ||
+        host.endsWith('.local') ||
+        host.endsWith('.lan');
   }
   if (ip.isLoopback || ip.isLinkLocal) return true;
   if (ip.type == InternetAddressType.IPv4) {
@@ -71,11 +69,15 @@ bool nxIsLanHost(String host) {
   if (host.isEmpty) return ('', []);
   final hostForUrl = host.contains(':') ? '[$host]' : host;
   if (explicit) {
-    final base = '${uri!.scheme}://$hostForUrl${uri.hasPort ? ':${uri.port}' : ''}';
+    final base =
+        '${uri!.scheme}://$hostForUrl${uri.hasPort ? ':${uri.port}' : ''}';
     return (host, [base]);
   }
   if (uri!.hasPort && uri.port != 21114) {
-    return (host, ['https://$hostForUrl:${uri.port}', 'http://$hostForUrl:${uri.port}']);
+    return (
+      host,
+      ['https://$hostForUrl:${uri.port}', 'http://$hostForUrl:${uri.port}']
+    );
   }
   return (host, ['https://$hostForUrl', 'http://$hostForUrl:21114']);
 }
@@ -90,8 +92,8 @@ Future<Map<String, dynamic>> _decode(http.Response resp) async {
   }
   if (body is Map<String, dynamic>) {
     if (resp.statusCode >= 400 || body['error'] != null) {
-      throw NxApiException(
-          nxServerError((body['error'] ?? 'HTTP ${resp.statusCode}').toString()));
+      throw NxApiException(nxServerError(
+          (body['error'] ?? 'HTTP ${resp.statusCode}').toString()));
     }
     return body;
   }
@@ -155,7 +157,8 @@ Future<void> _acceptLogin(Map<String, dynamic> body) async {
   gFFI.userModel.getLoginResponseFromAuthBody(body);
 }
 
-Future<void> nxLogin(NxServerInfo info, String username, String password) async {
+Future<void> nxLogin(
+    NxServerInfo info, String username, String password) async {
   final req = LoginRequest(
       username: username,
       password: password,
@@ -212,8 +215,9 @@ Future<List<String>> nxLanAddresses() async {
   }
 }
 
-/// Thrown when the stored sign-in is no longer accepted by the server.
-class NxSignedOut implements Exception {}
+Future<Map<String, dynamic>> nxAdminCall(String method, String path,
+        [Map<String, dynamic>? body]) =>
+    _authed(method, '/api/nx/admin$path', body);
 
 Future<Map<String, dynamic>> _authed(String method, String path,
     [Map<String, dynamic>? body]) async {
@@ -224,6 +228,8 @@ Future<Map<String, dynamic>> _authed(String method, String path,
   final uri = Uri.parse('$api$path');
   final http.Response resp;
   switch (method) {
+    case 'POST':
+      resp = await http.post(uri, headers: headers, body: jsonEncode(body));
     case 'PUT':
       resp = await http.put(uri, headers: headers, body: jsonEncode(body));
     case 'DELETE':
@@ -242,11 +248,14 @@ Future<(List<Map<String, dynamic>>, int)> nxFetchDevices() async {
       .whereType<Map<String, dynamic>>()
       .toList();
   final now = body['server_time'];
-  return (list, now is int ? now : DateTime.now().millisecondsSinceEpoch ~/ 1000);
+  return (
+    list,
+    now is int ? now : DateTime.now().millisecondsSinceEpoch ~/ 1000
+  );
 }
 
-Future<void> nxRenameDevice(String id, String alias) =>
-    _authed('PUT', '/api/nx/devices/${Uri.encodeComponent(id)}', {'alias': alias});
+Future<void> nxRenameDevice(String id, String alias) => _authed(
+    'PUT', '/api/nx/devices/${Uri.encodeComponent(id)}', {'alias': alias});
 
 /// Removes the device from the account (it is no longer listed).
 Future<void> nxReleaseDevice(String id) =>

@@ -141,7 +141,10 @@ const Map<String, (String, String)> _strings = {
   ),
   'lan_password': ('访问密码', 'Access password'),
   'lan_password_short': ('访问密码至少 6 位', 'At least 6 characters'),
-  'lan_password_failed': ('密码没有设置成功，请换一个再试', 'Couldn\'t set that password, try another'),
+  'lan_password_failed': (
+    '密码没有设置成功，请换一个再试',
+    'Couldn\'t set that password, try another'
+  ),
   'lan_your_ips': ('其他电脑用这个地址连接本机：{}', 'Other computers connect to: {}'),
   'lan_no_ip': ('暂时没有找到局域网地址', 'No local network address found yet'),
 

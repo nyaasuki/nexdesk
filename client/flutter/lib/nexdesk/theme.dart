@@ -200,7 +200,8 @@ class _NxButtonState extends State<NxButton> {
             child: Icon(widget.icon, size: 16, color: fg),
           ),
         Text(widget.label,
-            style: nxText(context, size: 13.5, weight: FontWeight.w500, color: fg)),
+            style: nxText(context,
+                size: 13.5, weight: FontWeight.w500, color: fg)),
       ],
     );
     return Opacity(
@@ -306,7 +307,9 @@ class NxCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   const NxCard(
-      {super.key, required this.child, this.padding = const EdgeInsets.all(20)});
+      {super.key,
+      required this.child,
+      this.padding = const EdgeInsets.all(20)});
 
   @override
   Widget build(BuildContext context) {
@@ -321,7 +324,9 @@ class NxCard extends StatelessWidget {
             ? null
             : const [
                 BoxShadow(
-                    color: Color(0x0D09090B), blurRadius: 2, offset: Offset(0, 1))
+                    color: Color(0x0D09090B),
+                    blurRadius: 2,
+                    offset: Offset(0, 1))
               ],
       ),
       child: child,
@@ -356,6 +361,56 @@ class NxNotice extends StatelessWidget {
               child: Text(text,
                   style: nxText(context, size: 13, color: c.fg, height: 1.45))),
         ],
+      ),
+    );
+  }
+}
+
+/// A shadcn-style dialog: title, content and right-aligned actions.
+class NxDialog extends StatelessWidget {
+  final String title;
+  final Widget child;
+  final List<Widget> actions;
+  const NxDialog(
+      {super.key,
+      required this.title,
+      required this.child,
+      required this.actions});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NxColors.of(context);
+    return Dialog(
+      backgroundColor: c.card,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.border)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: nxText(context, size: 18, weight: FontWeight.w600)),
+              const SizedBox(height: 12),
+              child,
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  for (var i = 0; i < actions.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    actions[i],
+                  ]
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
