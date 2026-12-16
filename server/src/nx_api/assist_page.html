@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{t:lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -53,7 +53,7 @@ footer{text-align:center;font-size:12px;color:#a1a1aa;padding:24px}
 <body data-state="{{state}}">
 <header>
  <div class="brand"><svg width="28" height="28" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="228" fill="#18181B"/><path d="M252 692H372C492 692 532 332 652 332H772" fill="none" stroke="#FAFAFA" stroke-width="104" stroke-linecap="round"/><path d="M252 332H372C492 332 532 692 652 692H772" fill="none" stroke="#18181B" stroke-width="176"/><path d="M252 332H372C492 332 532 692 652 692H772" fill="none" stroke="#FAFAFA" stroke-width="104" stroke-linecap="round"/></svg>nexdesk</div>
- <div class="from">来自 {{host}}</div>
+ <div class="from">{{t:from}} {{host}}</div>
 </header>
 <main>
  <div class="col">
@@ -62,32 +62,32 @@ footer{text-align:center;font-size:12px;color:#a1a1aa;padding:24px}
   <div class="sub">{{sub}}</div>
   <button class="go" id="go" type="button"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{icon}}</svg>{{button}}</button>
   <div class="steps">
-   <div class="cap">点了之后会怎样</div>
-   <div class="step"><i>1</i><span>打开 nexdesk。没装的话会提示下载，下载后双击打开就行。</span></div>
+   <div class="cap">{{t:cap}}</div>
+   <div class="step"><i>1</i><span>{{t:step1}}</span></div>
    {{steps}}
   </div>
   <div class="warn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#52525b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><span>{{warn}}</span></div>
  </div>
 </main>
-<footer>nexdesk · 开源远程桌面</footer>
+<footer>nexdesk · {{t:footer}}</footer>
 
 <div class="overlay" id="overlay" role="dialog" aria-modal="true">
  <div class="dialog">
-  <button class="close" id="close" type="button" aria-label="关闭"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+  <button class="close" id="close" type="button" aria-label="{{t:close}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   <div id="opening">
    <div class="dialog" style="border:0;box-shadow:none;padding:0;width:auto">
     <div class="ic"><svg class="spin" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg></div>
-    <h2>正在打开 nexdesk…</h2>
-    <p>浏览器问你“要打开 nexdesk 吗？”时，点<b style="color:#09090b">“打开”</b>。</p>
+    <h2>{{t:opening}}</h2>
+    <p>{{t:opening_hint}}</p>
    </div>
   </div>
   <div id="install" hidden>
    <div class="dialog" style="border:0;box-shadow:none;padding:0;width:auto">
     <div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#18181b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></div>
-    <h2>还没安装 nexdesk？</h2>
-    <p>下载安装后打开 nexdesk，再回到这里点一次上面的按钮。</p>
-    <a class="dl" href="{{download}}" rel="noopener noreferrer" target="_blank"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span id="dltext">下载 nexdesk</span></a>
-    <div class="small">已经装了？<a href="#" id="retry">再试一次</a></div>
+    <h2>{{t:install}}</h2>
+    <p>{{t:install_hint}}</p>
+    <a class="dl" href="{{download}}" rel="noopener noreferrer" target="_blank"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span id="dltext">{{t:download}}</span></a>
+    <div class="small">{{t:installed}} <a href="#" id="retry">{{t:retry}}</a></div>
    </div>
   </div>
  </div>
@@ -103,7 +103,7 @@ footer{text-align:center;font-size:12px;color:#a1a1aa;padding:24px}
   var install = document.getElementById("install");
   var ua = navigator.userAgent;
   var os = /Mac/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : "";
-  if (os) document.getElementById("dltext").textContent = "下载 nexdesk（" + os + "）";
+  if (os) document.getElementById("dltext").textContent = "{{t:download}} · " + os;
   var timer = 0;
   function left() { clearTimeout(timer); }
   function open() {

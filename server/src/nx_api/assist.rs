@@ -484,12 +484,54 @@ fn app_link(base: &PublicBase, key: &str, code: &str) -> String {
     )
 }
 
+/// Whether the browser prefers Chinese (its first `Accept-Language` tag);
+/// everyone else gets English.
+pub fn prefers_chinese(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::ACCEPT_LANGUAGE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(|tag| tag.trim().to_ascii_lowercase().starts_with("zh"))
+        .unwrap_or(false)
+}
+
+/// Fixed texts of the page, as `(key, Chinese, English)`.
+const PAGE_TEXT: &[(&str, &str, &str)] = &[
+    ("lang", "zh-CN", "en"),
+    ("from", "来自", "From"),
+    ("cap", "点了之后会怎样", "What happens next"),
+    (
+        "step1",
+        "打开 nexdesk。没装的话会提示下载，下载后双击打开就行。",
+        "nexdesk opens. If it isn't installed, download it and double-click to open.",
+    ),
+    ("footer", "开源远程桌面", "open-source remote desktop"),
+    ("close", "关闭", "Close"),
+    ("opening", "正在打开 nexdesk…", "Opening nexdesk…"),
+    (
+        "opening_hint",
+        "浏览器问“要打开 nexdesk 吗？”时，点“打开”。",
+        "If your browser asks to open nexdesk, click Open.",
+    ),
+    ("install", "还没安装 nexdesk？", "nexdesk not installed?"),
+    (
+        "install_hint",
+        "安装后打开 nexdesk，再回来点一次上面的按钮。",
+        "Install and open nexdesk, then click the button above again.",
+    ),
+    ("download", "下载 nexdesk", "Download nexdesk"),
+    ("installed", "已经装了？", "Already installed?"),
+    ("retry", "再试一次", "Try again"),
+];
+
 pub fn render_page(
     base: &PublicBase,
     key: &str,
     code: &str,
     found: Option<(&Assist, &str)>,
+    zh: bool,
 ) -> String {
+    let l = |c: String, e: String| if zh { c } else { e };
     let host = html_escape(&base.host);
     let step = |i: u8, text: String| {
         format!(r#"<div class="step"><i>{}</i><span>{}</span></div>"#, i, text)
@@ -498,8 +540,8 @@ pub fn render_page(
         None => (
             "invalid",
             String::new(),
-            "这个链接已失效".to_owned(),
-            "请让对方重新发一个。".to_owned(),
+            l("这个链接已失效".into(), "This link no longer works".into()),
+            l("请让对方重新发一个。".into(), "Ask for a new one.".into()),
             String::new(),
             String::new(),
             String::new(),
@@ -508,45 +550,63 @@ pub fn render_page(
         Some((a, name)) => {
             let n = html_escape(name);
             let link = html_escape(&app_link(base, key, code));
-            let trust = format!("只在你认识并信任 {} 时点击。nexdesk 不会让你输入密码，也不会让你付款。", n);
+            let trust = l(
+                format!("只在你认识并信任 {} 时点击。nexdesk 不会让你输入密码，也不会让你付款。", n),
+                format!("Only click if you know and trust {}. nexdesk never asks for passwords or payment.", n),
+            );
+            let once = l(
+                "这个链接 30 分钟内有效，只能用一次。".into(),
+                "This link works once, within 30 minutes.".into(),
+            );
             let controlled = step(
                 2,
-                format!(
-                    "{0} 连接时，你的电脑会再弹一次确认。点“允许”后，{0} 能看到你的屏幕，并操作你的鼠标和键盘。",
-                    n
+                l(
+                    format!("{0} 连接时，你的电脑会再弹一次确认。点“允许”后，{0} 能看到你的屏幕，并操作你的鼠标和键盘。", n),
+                    format!("When {0} connects, your computer asks again. After you click Allow, {0} can see your screen and use your mouse and keyboard.", n),
                 ),
-            ) + &step(3, "随时点屏幕角落的“断开”就能结束。".to_owned());
+            ) + &step(
+                3,
+                l(
+                    "随时点屏幕角落的“断开”就能结束。".into(),
+                    "Click Disconnect in the corner of the screen to end it any time.".into(),
+                ),
+            );
             match a.kind.as_str() {
                 "once" => (
                     "once",
                     n.clone(),
-                    format!("{} 想帮你看看电脑", n),
-                    format!("{} 发来了一个远程协助链接。", n),
-                    format!("让 {} 控制你的电脑", n),
+                    l(format!("{} 想帮你看看电脑", n), format!("{} wants to help with your computer", n)),
+                    l(format!("{} 发来了一个远程协助链接。", n), format!("{} sent you a remote help link.", n)),
+                    l(format!("让 {} 控制你的电脑", n), format!("Let {} control your computer", n)),
                     controlled,
-                    trust + "这个链接 30 分钟内有效，只能用一次。",
+                    format!("{} {}", trust, once),
                     link,
                 ),
                 "control" => (
                     "control",
                     n.clone(),
-                    format!("{} 请你帮忙看看电脑", n),
-                    format!("{} 发来了一个远程协助链接。", n),
-                    format!("连接 {} 的电脑", n),
-                    step(2, format!("nexdesk 会直接连接 {0} 的电脑，{0} 点“允许”后你就能操作。", n))
-                        + &step(3, "关掉连接窗口就结束。".to_owned()),
-                    "这个链接 30 分钟内有效，只能用一次。".to_owned(),
+                    l(format!("{} 请你帮忙看看电脑", n), format!("{} asked you to help with their computer", n)),
+                    l(format!("{} 发来了一个远程协助链接。", n), format!("{} sent you a remote help link.", n)),
+                    l(format!("连接 {} 的电脑", n), format!("Connect to {}'s computer", n)),
+                    step(
+                        2,
+                        l(
+                            format!("nexdesk 会直接连接 {0} 的电脑，{0} 点“允许”后你就能操作。", n),
+                            format!("nexdesk connects to {0}'s computer. Once {0} clicks Allow, you can use it.", n),
+                        ),
+                    ) + &step(3, l("关掉连接窗口就结束。".into(), "Close the window to end it.".into())),
+                    once,
                     link,
                 ),
                 _ => (
                     "help",
                     n.clone(),
-                    format!("有问题时，向 {} 求助", n),
-                    format!(
-                        "第一次点会添加 {} 为求助对象，以后在 nexdesk 的“求助”里点一下就行。",
-                        n
+                    l(format!("有问题时，向 {} 求助", n), format!("Ask {} for help when you need it", n)),
+                    l(
+                        format!("第一次点会添加 {} 为求助对象，以后在 nexdesk 的“求助”里点一下就行。", n),
+                        format!("The first click adds {}. After that, use Ask for help in nexdesk.", n),
                     ),
-                    format!("向 {} 求助", n),
+                    l(format!("向 {} 求助", n), format!("Ask {} for help", n)),
                     controlled,
                     trust,
                     link,
@@ -562,7 +622,8 @@ pub fn render_page(
         // monitor
         r#"<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>"#
     };
-    PAGE.replace("{{state}}", state)
+    let page = PAGE
+        .replace("{{state}}", state)
         .replace("{{host}}", &host)
         .replace("{{initial}}", &initial)
         .replace("{{name}}", &name)
@@ -573,7 +634,12 @@ pub fn render_page(
         .replace("{{steps}}", &steps)
         .replace("{{warn}}", &warn)
         .replace("{{app_link}}", &link)
-        .replace("{{download}}", &html_escape(&download_url()))
+        .replace("{{download}}", &html_escape(&download_url()));
+    let mut page = page;
+    for (k, c, e) in PAGE_TEXT {
+        page = page.replace(&format!("{{{{t:{}}}}}", k), if zh { c } else { e });
+    }
+    page
 }
 
 pub async fn page(
@@ -581,7 +647,9 @@ pub async fn page(
     ClientIp(ip): ClientIp,
     base: PublicBase,
     Path(code): Path<String>,
+    headers: HeaderMap,
 ) -> Response {
+    let zh = prefers_chinese(&headers);
     let ip = ip.to_string();
     let limited = app.ip_limiter.check(&ip).is_err() || app.code_limiter.check("*").is_err();
     let found = if limited || code.len() > 32 {
@@ -609,8 +677,8 @@ pub async fn page(
         StatusCode::NOT_FOUND
     };
     let body = match &found {
-        Some((a, owner)) => render_page(&base, &app.key, &code, Some((a, &display_name(owner)))),
-        None => render_page(&base, &app.key, &code, None),
+        Some((a, owner)) => render_page(&base, &app.key, &code, Some((a, &display_name(owner))), zh),
+        None => render_page(&base, &app.key, &code, None, zh),
     };
     let mut res = (status, body).into_response();
     let h = res.headers_mut();
@@ -663,12 +731,12 @@ mod tests {
             used_at: None,
             target_id: String::new(),
         };
-        let html = render_page(&base(), "KEY+/=", "K7Q2-9XMA", Some((&a, "<b>岛风</b>")));
+        let html = render_page(&base(), "KEY+/=", "K7Q2-9XMA", Some((&a, "<b>岛风</b>")), true);
         assert!(html.contains("让 &lt;b&gt;岛风&lt;/b&gt; 控制你的电脑"));
         assert!(!html.contains("<b>岛风"));
         assert!(html.contains("nexdesk://nx/assist?server=home.example.com&amp;api=https%3A%2F%2Fhome.example.com&amp;key=KEY%2B%2F%3D&amp;code=K7Q2-9XMA"));
         assert!(html.contains("30 分钟内有效"));
-        let gone = render_page(&base(), "KEY", "nope", None);
+        let gone = render_page(&base(), "KEY", "nope", None, true);
         assert!(gone.contains("这个链接已失效"));
         assert!(!gone.contains("nexdesk://"));
     }
@@ -686,10 +754,16 @@ mod tests {
             used_at: None,
             target_id: "111".into(),
         };
-        let html = render_page(&base(), "KEY", "ABCD-EFGH", Some((&a, "岛风")));
+        let html = render_page(&base(), "KEY", "ABCD-EFGH", Some((&a, "岛风")), true);
         assert!(html.contains("连接 岛风 的电脑"));
         assert!(html.contains("data-state=\"control\""));
         assert!(!html.contains("{{"));
+        let en = render_page(&base(), "KEY", "ABCD-EFGH", Some((&a, "Dao")), false);
+        assert!(en.contains("Connect to Dao's computer"));
+        assert!(en.contains("lang=\"en\""));
+        assert!(!en.contains("{{"));
+        // No Chinese left on the English page.
+        assert!(!en.chars().any(|c| ('\u{4e00}'..='\u{9fff}').contains(&c)));
     }
 
     #[test]

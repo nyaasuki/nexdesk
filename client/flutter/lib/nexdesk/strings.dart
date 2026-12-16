@@ -177,6 +177,25 @@ const Map<String, (String, String)> _strings = {
     '用户名为 2–32 位字母、数字或 _ - .',
     'Username must be 2-32 letters, digits, \'_\', \'-\' or \'.\''
   ),
+  'Current password is wrong': ('当前密码不对', 'Current password is wrong'),
+  'Display name is too long': ('显示名太长', 'Display name is too long'),
+  'Name is too long': ('名字太长', 'Name is too long'),
+  'Password is too long': ('密码太长', 'Password is too long'),
+  'Unknown user': ('没有这个账号', 'Unknown user'),
+  'You can\'t delete your own account': (
+    '不能删除自己的账号',
+    'You can\'t delete your own account'
+  ),
+  'at most 5 links': (
+    '最多同时有 5 个一次性链接，先作废一个',
+    'You can have at most 5 one-time links; revoke one first'
+  ),
+  'at most 10 links': (
+    '最多 10 个求助入口，先作废一个',
+    'You can have at most 10 ask-for-help links; revoke one first'
+  ),
+  'Forbidden': ('没有权限', 'Not allowed'),
+  'Not found': ('找不到', 'Not found'),
 };
 
 /// Server errors come in English; show them translated when we know them.
