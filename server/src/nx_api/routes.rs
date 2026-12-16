@@ -192,12 +192,22 @@ async fn issue_session(app: &AppRef, user: &User, device_id: &str, ip: &str) -> 
     Ok(token)
 }
 
-/// Owns the device the request came from, when it proves who it is.
-async fn claim_calling_device(app: &AppRef, user_id: i64, id: &str, uuid: &str) {
-    if let Some(uuid) = verified_uuid(app, id, uuid).await {
-        if let Err(err) = app.store.claim_device(id, &uuid, user_id).await {
-            log::warn!("claim device {} failed: {:?}", id, err);
+/// Owns the device the request came from, when it proves who it is. If the
+/// device hasn't registered with hbbs yet, the claim waits (15 min) for its
+/// first heartbeat with the same uuid.
+async fn claim_calling_device(app: &AppRef, user_id: i64, id: &str, uuid_b64: &str) {
+    let res = if let Some(uuid) = verified_uuid(app, id, uuid_b64).await {
+        app.store.claim_device(id, &uuid, user_id).await
+    } else {
+        match base64::decode(uuid_b64.trim()) {
+            Ok(uuid) if !uuid.is_empty() && !id.is_empty() && id.len() <= 100 => {
+                app.store.add_pending_claim(id, &uuid, user_id).await
+            }
+            _ => Ok(()),
         }
+    };
+    if let Err(err) = res {
+        log::warn!("claim device {} failed: {:?}", id, err);
     }
 }
 
@@ -545,6 +555,9 @@ async fn heartbeat(
     let Some(uuid) = verified_uuid(&app, &req.id, &req.uuid).await else {
         return Ok(Json(json!({})));
     };
+    if app.store.has_pending_claim(&req.id).await? {
+        app.store.take_pending_claim(&req.id, &uuid).await?;
+    }
     let known = app.store.device(&req.id).await?;
     app.store
         .heartbeat(&req.id, &uuid, req.conns.len() as i64)

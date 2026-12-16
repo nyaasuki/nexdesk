@@ -60,6 +60,12 @@ create table if not exists nx_device_access (
     user_id integer not null references nx_user(id) on delete cascade,
     primary key (device_id, user_id)
 );
+create table if not exists nx_pending_claim (
+    device_id text primary key,
+    uuid blob not null,
+    user_id integer not null references nx_user(id) on delete cascade,
+    created_at integer not null
+);
 create table if not exists nx_invite (
     id integer primary key autoincrement,
     code_hash blob not null unique,
@@ -391,6 +397,10 @@ impl Store {
             .bind(t - 7 * 24 * 3600)
             .execute(&self.pool)
             .await?;
+        sqlx::query("delete from nx_pending_claim where created_at <= ?")
+            .bind(t - 15 * 60)
+            .execute(&self.pool)
+            .await?;
         sqlx::query("delete from nx_login_log where at <= ?")
             .bind(t - 180 * 24 * 3600)
             .execute(&self.pool)
@@ -460,6 +470,55 @@ impl Store {
         .execute(&self.pool)
         .await?;
         Ok(())
+    }
+
+    /// Remembers that `user_id` signed in on a device that hbbs doesn't know
+    /// yet (the app usually signs in right after pointing itself at this
+    /// server, before it has registered). Applied by `take_pending_claim`
+    /// once the device registers and proves the same uuid.
+    pub async fn add_pending_claim(&self, id: &str, uuid: &[u8], user_id: i64) -> DbResult<()> {
+        sqlx::query(
+            "insert into nx_pending_claim(device_id, uuid, user_id, created_at) values(?, ?, ?, ?)
+             on conflict(device_id) do update set uuid = excluded.uuid, user_id = excluded.user_id,
+               created_at = excluded.created_at",
+        )
+        .bind(id)
+        .bind(uuid)
+        .bind(user_id)
+        .bind(now())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Claims the device for the pending user if the uuid matches and the
+    /// claim is under 15 minutes old.
+    pub async fn take_pending_claim(&self, id: &str, uuid: &[u8]) -> DbResult<()> {
+        let user: Option<i64> = sqlx::query_scalar(
+            "select user_id from nx_pending_claim where device_id = ? and uuid = ? and created_at > ?",
+        )
+        .bind(id)
+        .bind(uuid)
+        .bind(now() - 15 * 60)
+        .fetch_optional(&self.pool)
+        .await?;
+        sqlx::query("delete from nx_pending_claim where device_id = ?")
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        if let Some(user_id) = user {
+            self.claim_device(id, uuid, user_id).await?;
+        }
+        Ok(())
+    }
+
+    pub async fn has_pending_claim(&self, id: &str) -> DbResult<bool> {
+        let n: i64 =
+            sqlx::query_scalar("select count(*) from nx_pending_claim where device_id = ?")
+                .bind(id)
+                .fetch_one(&self.pool)
+                .await?;
+        Ok(n > 0)
     }
 
     pub async fn release_device(&self, id: &str) -> DbResult<()> {
@@ -780,6 +839,21 @@ mod tests {
             s.release_device("111").await.unwrap();
             assert!(!s.can_see(a, "111").await.unwrap());
             assert!(!s.can_see(b, "111").await.unwrap());
+        });
+    }
+
+    #[test]
+    fn pending_claim_needs_matching_uuid() {
+        run(async {
+            let s = Store::memory().await;
+            let a = s.create_user("a", "", "h", false).await.unwrap();
+            s.add_pending_claim("222", b"uuid", a).await.unwrap();
+            s.take_pending_claim("222", b"other").await.unwrap();
+            assert!(!s.can_see(a, "222").await.unwrap());
+            s.add_pending_claim("222", b"uuid", a).await.unwrap();
+            s.take_pending_claim("222", b"uuid").await.unwrap();
+            assert!(s.can_see(a, "222").await.unwrap());
+            assert!(!s.has_pending_claim("222").await.unwrap());
         });
     }
 
