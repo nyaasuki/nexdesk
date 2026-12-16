@@ -7,7 +7,7 @@ name: Client build
 
 on:
   push:
-    branches: ["**"]
+    branches: ["main"]
     tags: ["v*"]
     paths:
       - "client/**"

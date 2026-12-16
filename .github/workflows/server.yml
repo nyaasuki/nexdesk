@@ -6,7 +6,7 @@ name: Server image
 
 on:
   push:
-    branches: ["**"]
+    branches: ["main"]
     tags: ["v*"]
     paths:
       - "server/**"
