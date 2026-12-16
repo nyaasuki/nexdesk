@@ -1,0 +1,181 @@
+// nexdesk UI text. Kept here instead of src/lang/*.rs so that upstream
+// translation updates keep merging cleanly. Chinese and English for now.
+
+import 'package:flutter_hbb/models/platform_model.dart';
+
+bool? _zhCache;
+
+bool nxIsChinese() {
+  if (_zhCache != null) return _zhCache!;
+  var lang = bind.mainGetLocalOption(key: 'lang');
+  if (lang.isEmpty || lang == 'default') {
+    lang = localeName.toString();
+  }
+  _zhCache = lang.toLowerCase().startsWith('zh');
+  return _zhCache!;
+}
+
+/// Call after the user changes the app language.
+void nxResetLanguageCache() => _zhCache = null;
+
+/// `nxT('key')` -> text in the current language (English as fallback).
+/// `{}` placeholders are filled from [args] in order.
+String nxT(String key, [List<Object> args = const []]) {
+  final entry = _strings[key];
+  var s = entry == null ? key : (nxIsChinese() ? entry.$1 : entry.$2);
+  for (final a in args) {
+    s = s.replaceFirst('{}', a.toString());
+  }
+  return s;
+}
+
+const Map<String, (String, String)> _strings = {
+  // onboarding: choose
+  'ob_title': ('你想怎么用 nexdesk？', 'How will you use nexdesk?'),
+  'ob_subtitle': (
+    '选一个开始的方式。之后随时可以在底部 Dock 的“+”里添加服务器。',
+    'Pick a way to start. You can add servers any time from the + in the dock.'
+  ),
+  'ob_server': ('我有服务器', 'I have a server'),
+  'ob_server_desc': (
+    '自己搭的，或者别人给了你地址。登录后所有设备自动同步。',
+    'Your own, or one someone gave you. Sign in to sync your devices.'
+  ),
+  'ob_assist': ('请别人协助我', 'Let someone help me'),
+  'ob_assist_desc': (
+    '把本机的连接信息告诉对方，让对方远程帮你。',
+    'Share this computer\'s details so someone can connect and help.'
+  ),
+  'ob_lan': ('只连局域网设备', 'Local network only'),
+  'ob_lan_desc': (
+    '不需要服务器，同一网络里的电脑用 IP 直接连接。',
+    'No server needed. Computers on the same network connect by IP.'
+  ),
+  'ob_skip': ('先跳过', 'Skip for now'),
+  'ob_skip_desc': (
+    '直接进入首页，需要时再添加服务器。',
+    'Go to the home page and add a server when you need one.'
+  ),
+  'ob_back': ('返回', 'Back'),
+  'ob_continue': ('继续', 'Continue'),
+  'ob_done': ('完成', 'Done'),
+
+  // onboarding: server address
+  'srv_title': ('添加服务器', 'Add a server'),
+  'srv_subtitle': (
+    '填服务器的域名。用的是纯 IP 也可以，但连接不加密。',
+    'Enter the server\'s domain. A bare IP works too, but without encryption.'
+  ),
+  'srv_address': ('服务器地址', 'Server address'),
+  'srv_address_hint': ('desk.example.com', 'desk.example.com'),
+  'srv_checking': ('正在连接服务器…', 'Contacting the server…'),
+  'srv_unreachable': (
+    '连不上这台服务器。请检查地址，以及服务器的 21114 端口或 HTTPS 是否开放。',
+    'Can\'t reach this server. Check the address and that port 21114 or HTTPS is open.'
+  ),
+  'srv_not_nexdesk': (
+    '这个地址不是 nexdesk 服务器。',
+    'This address is not a nexdesk server.'
+  ),
+  'srv_insecure': (
+    '这台服务器没有用 HTTPS，登录密码会以明文在网络上传输。建议给服务器配一个域名和证书（见部署说明）。',
+    'This server doesn\'t use HTTPS, so your password would travel unencrypted. Give the server a domain and certificate (see the setup guide).'
+  ),
+  'srv_insecure_ok': ('我了解风险，继续', 'I understand, continue'),
+  'srv_empty': ('请填写服务器地址', 'Enter the server address'),
+
+  // onboarding: sign in / setup / register
+  'auth_login_title': ('登录 {}', 'Sign in to {}'),
+  'auth_login_subtitle': (
+    '用这台服务器上的账号登录。没有账号请找服务器管理员。',
+    'Use your account on this server. No account? Ask the server\'s administrator.'
+  ),
+  'auth_setup_title': ('初始化 {}', 'Set up {}'),
+  'auth_setup_subtitle': (
+    '这台服务器还没有管理员。在服务器上运行 docker logs nexdesk-hbbs 找到初始化码，填在这里，你就是管理员。',
+    'This server has no administrator yet. Run docker logs nexdesk-hbbs on the server to find the setup code; entering it makes you the administrator.'
+  ),
+  'auth_register_title': ('注册账号', 'Create an account'),
+  'auth_register_subtitle': (
+    '用管理员发给你的注册邀请码创建账号。邀请码只能用一次，24 小时内有效。',
+    'Use the invite code your administrator gave you. It works once, within 24 hours.'
+  ),
+  'auth_username': ('用户名', 'Username'),
+  'auth_password': ('密码', 'Password'),
+  'auth_password_again': ('再输一次密码', 'Repeat password'),
+  'auth_display_name': ('显示名称（可选）', 'Display name (optional)'),
+  'auth_setup_code': ('初始化码', 'Setup code'),
+  'auth_invite_code': ('注册邀请码', 'Invite code'),
+  'auth_login': ('登录', 'Sign in'),
+  'auth_setup': ('成为管理员', 'Become administrator'),
+  'auth_register': ('注册并登录', 'Create and sign in'),
+  'auth_have_invite': ('我有注册邀请码', 'I have an invite code'),
+  'auth_have_account': ('已有账号，去登录', 'I have an account'),
+  'auth_skip_login': ('只连这台服务器，先不登录', 'Use this server without signing in'),
+  'auth_password_mismatch': ('两次输入的密码不一样', 'The passwords don\'t match'),
+  'auth_password_short': ('密码至少 8 位', 'At least 8 characters'),
+  'auth_fill_all': ('请填完整', 'Please fill in every field'),
+
+  // onboarding: assist
+  'assist_title': ('请别人协助我', 'Let someone help me'),
+  'assist_subtitle': (
+    '把下面的信息发给协助你的人。一次性密码每 2 小时自动更换，也会在每次协助结束后更换。',
+    'Send this to the person helping you. The one-time password changes every 2 hours and after each session.'
+  ),
+  'assist_id': ('本机 ID', 'This computer\'s ID'),
+  'assist_lan_ip': ('本机局域网 IP', 'Local network IP'),
+  'assist_password': ('一次性密码', 'One-time password'),
+  'assist_no_server': (
+    '还没有服务器，只有同一网络里的人能用 IP 连进来。如果对方给了你服务器地址，先添加服务器。',
+    'With no server, only people on your network can connect by IP. If the helper gave you a server address, add it first.'
+  ),
+  'assist_add_server': ('对方给了我服务器地址', 'The helper gave me a server'),
+  'assist_copy': ('复制', 'Copy'),
+  'assist_copied': ('已复制', 'Copied'),
+
+  // onboarding: LAN
+  'lan_title': ('只连局域网设备', 'Local network only'),
+  'lan_subtitle': (
+    '同一网络里的电脑可以用 IP 直接连这台电脑。设置一个访问密码，别人连进来时要输入它。只接受局域网内的连接。',
+    'Computers on your network can connect to this one by IP. Set an access password that others must enter. Only connections from your local network are accepted.'
+  ),
+  'lan_password': ('访问密码', 'Access password'),
+  'lan_password_short': ('访问密码至少 6 位', 'At least 6 characters'),
+  'lan_password_failed': ('密码没有设置成功，请换一个再试', 'Couldn\'t set that password, try another'),
+  'lan_your_ips': ('其他电脑用这个地址连接本机：{}', 'Other computers connect to: {}'),
+  'lan_no_ip': ('暂时没有找到局域网地址', 'No local network address found yet'),
+
+  // errors from the server (nexdesk API messages)
+  'Wrong username or password': ('用户名或密码错误', 'Wrong username or password'),
+  'Wrong setup code': ('初始化码不对', 'Wrong setup code'),
+  'Invite is invalid, used or expired': (
+    '邀请码无效、已被使用或已过期',
+    'Invite is invalid, used or expired'
+  ),
+  'Username is taken': ('用户名已被占用', 'Username is taken'),
+  'This account is disabled': ('这个账号已被停用', 'This account is disabled'),
+  'This server is already set up': (
+    '这台服务器已经有管理员了，请直接登录',
+    'This server already has an administrator; sign in instead'
+  ),
+  'Password must be at least 8 characters': (
+    '密码至少 8 位',
+    'Password must be at least 8 characters'
+  ),
+  'Username must be 2-32 letters, digits, \'_\', \'-\' or \'.\'': (
+    '用户名为 2–32 位字母、数字或 _ - .',
+    'Username must be 2-32 letters, digits, \'_\', \'-\' or \'.\''
+  ),
+};
+
+/// Server errors come in English; show them translated when we know them.
+String nxServerError(String message) {
+  if (message.startsWith('Too many attempts')) {
+    final secs = RegExp(r'(\d+) seconds').firstMatch(message)?.group(1);
+    final minutes = ((int.tryParse(secs ?? '') ?? 60) / 60).ceil();
+    return nxIsChinese()
+        ? '尝试次数太多，请 $minutes 分钟后再试'
+        : 'Too many attempts, try again in $minutes min';
+  }
+  return nxT(message);
+}

@@ -29,6 +29,15 @@ env:
   PUBLISH: ${{ github.event_name != 'pull_request' }}
 
 jobs:
+  test:
+    name: Unit tests (account API)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test
+        working-directory: server
+        run: cargo test --locked --lib nx_api
+
   build:
     name: Build ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
