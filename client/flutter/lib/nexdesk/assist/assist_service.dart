@@ -26,6 +26,7 @@ const _kStateKey = 'nx-assist-state';
 /// computer controls a link owner's computer (read in ui_session_interface.rs).
 const _kGuestTokenKey = 'nx-guest-token';
 const _kHelpKey = 'nx-help-entries';
+const _kExeDoneKey = 'nx-exe-link-done';
 
 class NxAssist {
   NxAssist._();
@@ -56,6 +57,23 @@ class NxAssist {
     if (bind.mainGetLocalOption(key: _kStateKey).isNotEmpty) {
       await end();
     }
+  }
+
+  /// The Windows download from a link's page is named after the link; on
+  /// its first start, open that link. Each link only once, so starting the
+  /// same file again later does nothing.
+  static void checkLaunchName() {
+    if (!Platform.isWindows) return;
+    // The single-file exe unpacks itself and passes on its own name.
+    final name = Platform.environment['RUSTDESK_APPNAME'] ??
+        Platform.resolvedExecutable.split(RegExp(r'[\\/]')).last;
+    final link = NxAssistLink.fromExeName(name);
+    if (link == null) return;
+    final done = bind.mainGetLocalOption(key: _kExeDoneKey);
+    if (done == '${link.api} ${link.code}') return;
+    bind.mainSetLocalOption(
+        key: _kExeDoneKey, value: '${link.api} ${link.code}');
+    pending.value = link;
   }
 
   /// Joins the link's server. To be helped ("once", "help"): so its owner

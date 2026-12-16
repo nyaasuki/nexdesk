@@ -78,6 +78,7 @@ pub fn router(app: AppRef) -> Router {
         .route("/api/nx/guest/peek", post(super::assist::peek))
         .route("/api/nx/guest/end", post(super::assist::end))
         .route("/a/:code", get(super::assist::page))
+        .route("/a/:code/download/:os", get(super::download::download))
         .layer(Extension(app))
 }
 

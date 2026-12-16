@@ -103,7 +103,13 @@ footer{text-align:center;font-size:12px;color:#a1a1aa;padding:24px}
   var install = document.getElementById("install");
   var ua = navigator.userAgent;
   var os = /Mac/.test(ua) ? "macOS" : /Windows/.test(ua) ? "Windows" : "";
-  if (os) document.getElementById("dltext").textContent = "{{t:download}} · " + os;
+  if (os) {
+    document.getElementById("dltext").textContent = "{{t:download}} · " + os;
+    // This server hands out the app; on Windows its file name carries the link.
+    var dl = document.querySelector("a.dl");
+    dl.href = "{{code_path}}/download/" + (os === "Windows" ? "windows" : "macos");
+    dl.removeAttribute("target");
+  }
   var timer = 0;
   function left() { clearTimeout(timer); }
   function open() {

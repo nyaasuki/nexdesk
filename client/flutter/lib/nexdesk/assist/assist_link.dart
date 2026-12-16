@@ -1,6 +1,8 @@
 // Assist and help links (docs/api.md, "协助链接和求助入口"). Pure Dart, so
 // tests can use it without the Rust core.
 
+import 'dart:convert';
+
 /// Where a link points: the helper's server and the link's code.
 class NxAssistLink {
   /// Signalling host, e.g. `desk.example.com`.
@@ -54,6 +56,30 @@ class NxAssistLink {
     return NxAssistLink(server: uri.host, api: api, key: '', code: segs[1]);
   }
 
+  /// The Windows download's own file name,
+  /// `nexdesk-assist.<api in hex>.<code>.exe` (Windows may add " (1)").
+  static NxAssistLink? fromExeName(String name) {
+    final m = RegExp(
+            r'nexdesk-assist\.([0-9a-fA-F]{2,512})\.([A-Za-z0-9]{4,32})',
+            caseSensitive: false)
+        .firstMatch(name);
+    if (m == null) return null;
+    final hex = m.group(1)!;
+    if (hex.length.isOdd) return null;
+    final bytes = <int>[
+      for (var i = 0; i < hex.length; i += 2)
+        int.parse(hex.substring(i, i + 2), radix: 16)
+    ];
+    final String api;
+    try {
+      api = utf8.decode(bytes);
+    } catch (_) {
+      return null;
+    }
+    if (!_validApi(api) || Uri.parse(api).path.isNotEmpty) return null;
+    return parse('$api/a/${m.group(2)}');
+  }
+
   static bool _validApi(String api) {
     final u = Uri.tryParse(api);
     return u != null &&
@@ -65,8 +91,9 @@ class NxAssistLink {
       RegExp(r'^[A-Za-z0-9-]{4,32}$').hasMatch(code);
 
   /// Same server and code: the same link.
-  bool sameAs(NxAssistLink o) =>
-      api == o.api && code.toUpperCase() == o.code.toUpperCase();
+  bool sameAs(NxAssistLink o) => api == o.api && _norm(code) == _norm(o.code);
+
+  static String _norm(String c) => c.replaceAll('-', '').toUpperCase();
 
   Map<String, dynamic> toJson() =>
       {'server': server, 'api': api, 'key': key, 'code': code};

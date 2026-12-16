@@ -27,6 +27,25 @@ void main() {
       expect(p.server, '1.2.3.4');
     });
 
+    test('the Windows download names its link', () {
+      // What the server names it: api in hex, code without the dash.
+      const hex = '68747470733a2f2f686f6d652e6578616d706c652e636f6d';
+      final l =
+          NxAssistLink.fromExeName('nexdesk-assist.$hex.K7Q29XMA (1).exe')!;
+      expect(l.api, 'https://home.example.com');
+      expect(l.server, 'home.example.com');
+      expect(l.code, 'K7Q29XMA');
+      expect(
+          l.sameAs(NxAssistLink.parse('https://home.example.com/a/K7Q2-9XMA')!),
+          isTrue);
+      expect(NxAssistLink.fromExeName('nexdesk.exe'), isNull);
+      // Not a web address: ignored.
+      expect(
+          NxAssistLink.fromExeName(
+              'nexdesk-assist.6a6176617363726970743a.AAAA.exe'),
+          isNull);
+    });
+
     test('rejects other links', () {
       expect(NxAssistLink.parse('https://example.com/'), isNull);
       expect(NxAssistLink.parse('https://example.com/a/<x>'), isNull);

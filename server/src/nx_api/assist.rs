@@ -634,6 +634,7 @@ pub fn render_page(
         .replace("{{steps}}", &steps)
         .replace("{{warn}}", &warn)
         .replace("{{app_link}}", &link)
+        .replace("{{code_path}}", &html_escape(&url_encode(code)))
         .replace("{{download}}", &html_escape(&download_url()));
     let mut page = page;
     for (k, c, e) in PAGE_TEXT {
