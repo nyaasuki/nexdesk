@@ -1977,7 +1977,11 @@ pub async fn io_loop<T: InvokeUiSession>(handler: Session<T>, round: u32) {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let (sender, mut receiver) = mpsc::unbounded_channel::<Data>();
     *handler.sender.write().unwrap() = Some(sender.clone());
-    let token = LocalConfig::get_option("access_token");
+    // nexdesk: helping through someone's "control" link, the guest token
+    // stands in for the account token (see flutter/lib/nexdesk/assist).
+    let token = Some(LocalConfig::get_option("nx-guest-token"))
+        .filter(|t| !t.is_empty())
+        .unwrap_or_else(|| LocalConfig::get_option("access_token"));
     let key = crate::get_key(false).await;
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if handler.is_port_forward() {

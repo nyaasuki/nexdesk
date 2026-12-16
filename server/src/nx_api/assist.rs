@@ -5,10 +5,14 @@
 //!   join this server for one session: it opens for 30 minutes and works once.
 //! - A long-term **help link** ("help") lets family raise a help request
 //!   whenever they need one; each request stays open for 30 minutes.
+//! - A **control link** ("control") is the other direction: someone with no
+//!   account opens it to connect to the owner's computer. It works once, for
+//!   30 minutes, and only for that one computer.
 //!
-//! Either way the computer gets a guest token, never an account. Only the
-//! link's owner can connect to it, and the person still clicks "Allow" in the
-//! app for every connection.
+//! Either way the other computer gets a guest token, never an account. A
+//! guest that joined to be helped is reachable only by the link's owner; one
+//! that came to help can reach only the owner's computer. The person being
+//! connected to still clicks "Allow" for every connection.
 
 use super::{
     store::{Assist, RedeemError},
@@ -55,6 +59,13 @@ pub async fn may_connect(target: &str, token: &str) -> Gate {
         // The API is not running (failed to start): behave like stock hbbs.
         return Gate::Allow;
     };
+    if !token.is_empty() {
+        match app.store.controller_gate(&util::sha256(token), target).await {
+            Ok(true) => return Gate::Allow,
+            Ok(false) => {}
+            Err(err) => log::warn!("nexdesk gate: controller lookup failed: {}", err),
+        }
+    }
     let user = if token.is_empty() {
         None
     } else {
@@ -113,6 +124,9 @@ pub struct CreateReq {
     kind: String,
     #[serde(default)]
     note: String,
+    /// For "control": this computer's ID, which must be the caller's own.
+    #[serde(default)]
+    id: String,
 }
 
 fn link_json(a: &Assist, base: &PublicBase) -> Value {
@@ -136,10 +150,23 @@ pub async fn create(
 ) -> ApiResult<Json<Value>> {
     let (kind, max) = match req.kind.as_str() {
         "once" => ("once", MAX_ONCE_LINKS),
+        "control" => ("control", MAX_ONCE_LINKS),
         "help" => ("help", MAX_HELP_LINKS),
-        _ => return Err(ApiError::bad("kind must be once or help")),
+        _ => return Err(ApiError::bad("kind must be once, control or help")),
     };
-    if app.store.live_assist_count(auth.user.id, kind).await? >= max {
+    let target = if kind == "control" {
+        let own = match app.store.device(&req.id).await? {
+            Some(d) => d.owner_id == Some(auth.user.id),
+            None => false,
+        };
+        if !own {
+            return Err(ApiError::forbidden());
+        }
+        req.id.as_str()
+    } else {
+        ""
+    };
+    if app.store.live_assist_count(auth.user.id, kind == "help").await? >= max {
         return Err(ApiError::conflict(format!("at most {} links", max)));
     }
     let note = req.note.trim().chars().take(100).collect::<String>();
@@ -148,7 +175,7 @@ pub async fn create(
     let stored_code = if kind == "help" { code.as_str() } else { "" };
     let a = app
         .store
-        .create_assist(kind, &hash, stored_code, auth.user.id, &note)
+        .create_assist(kind, &hash, stored_code, auth.user.id, &note, target)
         .await?;
     let mut out = link_json(&a, &base);
     out["code"] = json!(code);
@@ -250,6 +277,8 @@ pub async fn redeem(
             "helper": display_name(&r.owner),
             "helper_username": r.owner.username,
             "expires_at": r.expires_at,
+            // For "control": the computer to connect to.
+            "target": r.assist.target_id,
         }))),
         Err(RedeemError::TooSoon) => Err(ApiError::too_many(super::store::HELP_REQUEST_INTERVAL as u64)),
         Err(RedeemError::Invalid) => {
@@ -462,30 +491,54 @@ pub fn render_page(
     found: Option<(&Assist, &str)>,
 ) -> String {
     let host = html_escape(&base.host);
-    let (state, name, title, sub, button, warn_extra, link) = match found {
+    let step = |i: u8, text: String| {
+        format!(r#"<div class="step"><i>{}</i><span>{}</span></div>"#, i, text)
+    };
+    let (state, name, title, sub, button, steps, warn, link) = match found {
         None => (
             "invalid",
             String::new(),
             "这个链接已失效".to_owned(),
             "请让对方重新发一个。".to_owned(),
             String::new(),
-            "",
+            String::new(),
+            String::new(),
             String::new(),
         ),
         Some((a, name)) => {
             let n = html_escape(name);
-            if a.kind == "once" {
-                (
+            let link = html_escape(&app_link(base, key, code));
+            let trust = format!("只在你认识并信任 {} 时点击。nexdesk 不会让你输入密码，也不会让你付款。", n);
+            let controlled = step(
+                2,
+                format!(
+                    "{0} 连接时，你的电脑会再弹一次确认。点“允许”后，{0} 能看到你的屏幕，并操作你的鼠标和键盘。",
+                    n
+                ),
+            ) + &step(3, "随时点屏幕角落的“断开”就能结束。".to_owned());
+            match a.kind.as_str() {
+                "once" => (
                     "once",
                     n.clone(),
                     format!("{} 想帮你看看电脑", n),
                     format!("{} 发来了一个远程协助链接。", n),
                     format!("让 {} 控制你的电脑", n),
-                    "这个链接 30 分钟内有效，只能用一次。",
-                    html_escape(&app_link(base, key, code)),
-                )
-            } else {
-                (
+                    controlled,
+                    trust + "这个链接 30 分钟内有效，只能用一次。",
+                    link,
+                ),
+                "control" => (
+                    "control",
+                    n.clone(),
+                    format!("{} 请你帮忙看看电脑", n),
+                    format!("{} 发来了一个远程协助链接。", n),
+                    format!("连接 {} 的电脑", n),
+                    step(2, format!("nexdesk 会直接连接 {0} 的电脑，{0} 点“允许”后你就能操作。", n))
+                        + &step(3, "关掉连接窗口就结束。".to_owned()),
+                    "这个链接 30 分钟内有效，只能用一次。".to_owned(),
+                    link,
+                ),
+                _ => (
                     "help",
                     n.clone(),
                     format!("有问题时，向 {} 求助", n),
@@ -494,9 +547,10 @@ pub fn render_page(
                         n
                     ),
                     format!("向 {} 求助", n),
-                    "",
-                    html_escape(&app_link(base, key, code)),
-                )
+                    controlled,
+                    trust,
+                    link,
+                ),
             }
         }
     };
@@ -516,7 +570,8 @@ pub fn render_page(
         .replace("{{sub}}", &sub)
         .replace("{{icon}}", icon)
         .replace("{{button}}", &button)
-        .replace("{{warn_extra}}", warn_extra)
+        .replace("{{steps}}", &steps)
+        .replace("{{warn}}", &warn)
         .replace("{{app_link}}", &link)
         .replace("{{download}}", &html_escape(&download_url()))
 }
@@ -606,6 +661,7 @@ mod tests {
             created_at: 0,
             expires_at: Some(1),
             used_at: None,
+            target_id: String::new(),
         };
         let html = render_page(&base(), "KEY+/=", "K7Q2-9XMA", Some((&a, "<b>岛风</b>")));
         assert!(html.contains("让 &lt;b&gt;岛风&lt;/b&gt; 控制你的电脑"));
@@ -615,6 +671,25 @@ mod tests {
         let gone = render_page(&base(), "KEY", "nope", None);
         assert!(gone.contains("这个链接已失效"));
         assert!(!gone.contains("nexdesk://"));
+    }
+
+    #[test]
+    fn control_page() {
+        let a = Assist {
+            id: 1,
+            kind: "control".into(),
+            code: String::new(),
+            owner_id: 1,
+            note: String::new(),
+            created_at: 0,
+            expires_at: Some(1),
+            used_at: None,
+            target_id: "111".into(),
+        };
+        let html = render_page(&base(), "KEY", "ABCD-EFGH", Some((&a, "岛风")));
+        assert!(html.contains("连接 岛风 的电脑"));
+        assert!(html.contains("data-state=\"control\""));
+        assert!(!html.contains("{{"));
     }
 
     #[test]

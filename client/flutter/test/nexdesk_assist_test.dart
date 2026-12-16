@@ -91,12 +91,39 @@ void main() {
     await tester.pump();
     expect(find.text('给妈妈'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '给爸爸');
-    await tester.tap(find.text('生成一个 30 分钟内有效的一次性链接'));
+    await tester.tap(find.text('我帮对方'));
     await tester.pumpAndSettle();
     expect(made, ['once:给爸爸']);
     expect(find.textContaining('https://h/a/NEW1-CODE'), findsOneWidget);
     await tester.tap(find.text('复制'));
     expect(copied, contains('30 分钟内有效'));
+  });
+
+  testWidgets('helping someone through their link', (tester) async {
+    var connects = 0;
+    await tester.pumpWidget(_app(NxGuestPanel(
+      zh: true,
+      helper: '岛风',
+      kind: 'control',
+      onEnd: () {},
+      onConnect: () => connects++,
+    )));
+    expect(find.text('岛风 请你帮忙'), findsOneWidget);
+    await tester.tap(find.text('连接 岛风 的电脑'));
+    expect(connects, 1);
+  });
+
+  test('a control session remembers whose computer', () {
+    final s = NxGuestSession(
+        link: NxAssistLink.parse('https://h.example.com/a/AAAA-BBBB')!,
+        helper: '岛风',
+        kind: 'control',
+        token: 't',
+        expiresAt: 1,
+        target: '123456789');
+    final back = NxGuestSession.fromJson(s.toJson())!;
+    expect(back.controls, isTrue);
+    expect(back.target, '123456789');
   });
 
   testWidgets('adding a help link checks whose it is', (tester) async {

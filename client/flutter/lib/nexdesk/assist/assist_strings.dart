@@ -11,11 +11,13 @@ String nxAssistT(bool zh, String key, [List<Object> args = const []]) {
 
 const Map<String, (String, String)> _texts = {
   // helper side
-  'others.title': ('帮别人', 'Help someone'),
-  'others.once': ('协助链接', 'Help link'),
-  'others.once.note': (
-    '生成一个 30 分钟内有效的一次性链接',
-    'A one-time link, valid for 30 minutes'
+  'others.title': ('协助链接', 'Links'),
+  'others.once': ('我帮对方', 'I help them'),
+  'others.once.note': ('一次性链接，30 分钟内有效', 'One-time link, valid for 30 minutes'),
+  'others.control': ('对方帮我', 'They help me'),
+  'others.control.note': (
+    '一次性链接，30 分钟内有效',
+    'One-time link, valid for 30 minutes'
   ),
   'others.help': ('求助入口', 'Ask-for-help link'),
   'others.help.note': ('生成一个长期有效的求助链接', 'A link that keeps working'),
@@ -25,7 +27,8 @@ const Map<String, (String, String)> _texts = {
   ),
   'others.list': ('我的链接', 'My links'),
   'others.empty': ('还没有链接', 'No links yet'),
-  'others.kind.once': ('协助链接', 'Help link'),
+  'others.kind.once': ('我帮对方', 'I help them'),
+  'others.kind.control': ('对方帮我', 'They help me'),
   'others.kind.help': ('求助入口', 'Ask-for-help link'),
   'others.state.waiting': ('等待对方打开', 'Not opened yet'),
   'others.state.used': ('已使用', 'Used'),
@@ -41,6 +44,10 @@ const Map<String, (String, String)> _texts = {
     '点这个链接，我就能帮你看电脑（30 分钟内有效）：{0}',
     'Open this link so I can help with your computer (valid 30 minutes): {0}'
   ),
+  'share.text.control': (
+    '点这个链接，帮我看看电脑（30 分钟内有效）：{0}',
+    'Open this link to help with my computer (valid 30 minutes): {0}'
+  ),
   'share.text.help': (
     '以后电脑有问题，点这个链接就能找我帮忙：{0}',
     'Whenever your computer needs help, open this link to ask me: {0}'
@@ -54,6 +61,8 @@ const Map<String, (String, String)> _texts = {
   // the person being helped
   'guest.wait.title': ('{0} 现在可以连接你', '{0} can connect to you now'),
   'guest.asked.title': ('已向 {0} 求助', 'You asked {0} for help'),
+  'guest.control.title': ('{0} 请你帮忙', '{0} asked for your help'),
+  'guest.connect': ('连接 {0} 的电脑', "Connect to {0}'s computer"),
   'guest.end': ('结束协助', 'Stop'),
   'guest.ended': ('协助已结束', 'Help ended'),
   'guest.failed': ('打不开这个链接：{0}', 'Couldn\'t open this link: {0}'),

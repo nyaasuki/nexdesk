@@ -104,7 +104,8 @@ create table if not exists nx_assist (
     expires_at integer,
     used_at integer,
     revoked_at integer,
-    last_request_at integer not null default 0
+    last_request_at integer not null default 0,
+    target_id text not null default ''
 );
 create index if not exists nx_assist_owner on nx_assist(owner_id);
 create table if not exists nx_guest (
@@ -203,7 +204,9 @@ pub struct SysInfo {
     pub version: String,
 }
 
-/// An assist link (`kind` "once") or a long-term help link ("help").
+/// An assist link (`kind` "once"), a long-term help link ("help"), or a
+/// link that lets someone control the owner's computer `target_id`
+/// ("control").
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Assist {
     pub id: i64,
@@ -214,6 +217,7 @@ pub struct Assist {
     pub created_at: i64,
     pub expires_at: Option<i64>,
     pub used_at: Option<i64>,
+    pub target_id: String,
 }
 
 /// A computer that joined through an assist or help link and is waiting for,
@@ -295,6 +299,22 @@ impl Store {
     async fn migrate(&self) -> DbResult<()> {
         for stmt in SCHEMA.split(';').map(str::trim).filter(|s| !s.is_empty()) {
             sqlx::query(stmt).execute(&self.pool).await?;
+        }
+        // Columns added after a table first shipped.
+        self.add_column("nx_assist", "target_id", "text not null default ''")
+            .await?;
+        Ok(())
+    }
+
+    async fn add_column(&self, table: &str, column: &str, decl: &str) -> DbResult<()> {
+        let names: Vec<String> =
+            sqlx::query_scalar(&format!("select name from pragma_table_info('{}')", table))
+                .fetch_all(&self.pool)
+                .await?;
+        if !names.iter().any(|n| n == column) {
+            sqlx::query(&format!("alter table {} add column {} {}", table, column, decl))
+                .execute(&self.pool)
+                .await?;
         }
         Ok(())
     }
@@ -800,12 +820,13 @@ impl Store {
         code: &str,
         owner_id: i64,
         note: &str,
+        target_id: &str,
     ) -> DbResult<Assist> {
         let t = now();
-        let expires_at = (kind == "once").then(|| t + ASSIST_LINK_TTL);
+        let expires_at = (kind != "help").then(|| t + ASSIST_LINK_TTL);
         let r = sqlx::query(
-            "insert into nx_assist(kind, code_hash, code, owner_id, note, created_at, expires_at)
-             values(?, ?, ?, ?, ?, ?, ?)",
+            "insert into nx_assist(kind, code_hash, code, owner_id, note, created_at, expires_at, target_id)
+             values(?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(kind)
         .bind(code_hash)
@@ -814,6 +835,7 @@ impl Store {
         .bind(note)
         .bind(t)
         .bind(expires_at)
+        .bind(target_id)
         .execute(&self.pool)
         .await?;
         Ok(Assist {
@@ -825,17 +847,19 @@ impl Store {
             created_at: t,
             expires_at,
             used_at: None,
+            target_id: target_id.to_owned(),
         })
     }
 
-    /// Links of this kind that can still be opened.
-    pub async fn live_assist_count(&self, owner_id: i64, kind: &str) -> DbResult<i64> {
+    /// Help links, or one-time links of either direction, that can still be
+    /// opened.
+    pub async fn live_assist_count(&self, owner_id: i64, help: bool) -> DbResult<i64> {
         sqlx::query_scalar(
-            "select count(*) from nx_assist where owner_id = ? and kind = ? and revoked_at is null
-             and (kind = 'help' or (used_at is null and expires_at > ?))",
+            "select count(*) from nx_assist where owner_id = ? and (kind = 'help') = ?
+             and revoked_at is null and (kind = 'help' or (used_at is null and expires_at > ?))",
         )
         .bind(owner_id)
-        .bind(kind)
+        .bind(help)
         .bind(now())
         .fetch_one(&self.pool)
         .await
@@ -846,7 +870,7 @@ impl Store {
     pub async fn assists_for(&self, owner_id: i64) -> DbResult<Vec<Assist>> {
         let t = now();
         sqlx::query_as(
-            "select id, kind, code, owner_id, note, created_at, expires_at, used_at from nx_assist
+            "select id, kind, code, owner_id, note, created_at, expires_at, used_at, target_id from nx_assist
              where owner_id = ? and revoked_at is null
              and (kind = 'help' or (used_at is null and expires_at > ?) or used_at > ?)
              order by id desc",
@@ -885,7 +909,7 @@ impl Store {
     /// A link that can be opened right now, with its owner.
     pub async fn open_assist(&self, code_hash: &[u8]) -> DbResult<Option<(Assist, User)>> {
         let assist: Option<Assist> = sqlx::query_as(
-            "select a.id, a.kind, a.code, a.owner_id, a.note, a.created_at, a.expires_at, a.used_at
+            "select a.id, a.kind, a.code, a.owner_id, a.note, a.created_at, a.expires_at, a.used_at, a.target_id
              from nx_assist a join nx_user u on u.id = a.owner_id
              where a.code_hash = ? and a.revoked_at is null and u.disabled = 0
              and (a.kind = 'help' or (a.used_at is null and a.expires_at > ?))",
@@ -914,7 +938,7 @@ impl Store {
         let t = now();
         let mut tx = self.pool.begin().await?;
         let assist: Option<Assist> = sqlx::query_as(
-            "select a.id, a.kind, a.code, a.owner_id, a.note, a.created_at, a.expires_at, a.used_at
+            "select a.id, a.kind, a.code, a.owner_id, a.note, a.created_at, a.expires_at, a.used_at, a.target_id
              from nx_assist a join nx_user u on u.id = a.owner_id
              where a.code_hash = ? and a.revoked_at is null and u.disabled = 0
              and (a.kind = 'help' or (a.used_at is null and a.expires_at > ?))",
@@ -926,7 +950,7 @@ impl Store {
         let Some(assist) = assist else {
             return Ok(Err(RedeemError::Invalid));
         };
-        let expires_at = if assist.kind == "once" {
+        let expires_at = if assist.kind != "help" {
             sqlx::query("update nx_assist set used_at = ? where id = ?")
                 .bind(t)
                 .bind(assist.id)
@@ -995,6 +1019,7 @@ impl Store {
             "select a.kind, a.note, g.device_id, g.hostname, g.platform, g.created_at, g.expires_at
              from nx_guest g join nx_assist a on a.id = g.assist_id
              where g.owner_id = ? and g.ended_at is null and g.expires_at > ?
+             and a.kind != 'control'
              order by g.created_at desc",
         )
         .bind(owner_id)
@@ -1006,16 +1031,35 @@ impl Store {
     /// For the connection gate: if `device_id` joined through a link within
     /// the last day, who may connect to it now (`None`: nobody any more).
     pub async fn guest_gate(&self, device_id: &str) -> DbResult<Option<Option<i64>>> {
-        let row: Option<(i64, i64, Option<i64>)> = sqlx::query_as(
-            "select owner_id, expires_at, ended_at from nx_guest where device_id = ?
-             order by created_at desc limit 1",
+        let row: Option<(i64, i64, Option<i64>, String)> = sqlx::query_as(
+            "select g.owner_id, g.expires_at, g.ended_at, a.kind
+             from nx_guest g join nx_assist a on a.id = g.assist_id
+             where g.device_id = ? order by g.created_at desc limit 1",
         )
         .bind(device_id)
         .fetch_optional(&self.pool)
         .await?;
-        Ok(row.map(|(owner, expires_at, ended_at)| {
-            (ended_at.is_none() && expires_at > now()).then(|| owner)
+        Ok(row.map(|(owner, expires_at, ended_at, kind)| {
+            // Someone who came to control the owner's computer is never
+            // reachable themselves.
+            (kind != "control" && ended_at.is_none() && expires_at > now()).then(|| owner)
         }))
+    }
+
+    /// For the connection gate: whether `token_hash` belongs to someone who
+    /// opened a "control" link for `target`, and may still connect to it.
+    pub async fn controller_gate(&self, token_hash: &[u8], target: &str) -> DbResult<bool> {
+        let n: i64 = sqlx::query_scalar(
+            "select count(*) from nx_guest g join nx_assist a on a.id = g.assist_id
+             where g.token_hash = ? and a.kind = 'control' and a.target_id = ?
+             and a.revoked_at is null and g.ended_at is null and g.expires_at > ?",
+        )
+        .bind(token_hash)
+        .bind(target)
+        .bind(now())
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(n > 0)
     }
 
     // ---- keychain ----
@@ -1136,8 +1180,8 @@ mod tests {
             let s = Store::memory().await;
             let me = s.create_user("me", "", "h", false).await.unwrap();
             let other = s.create_user("other", "", "h", false).await.unwrap();
-            let a = s.create_assist("once", b"c1", "", me, "mom").await.unwrap();
-            assert_eq!(s.live_assist_count(me, "once").await.unwrap(), 1);
+            let a = s.create_assist("once", b"c1", "", me, "mom", "").await.unwrap();
+            assert_eq!(s.live_assist_count(me, false).await.unwrap(), 1);
             assert!(s.open_assist(b"c1").await.unwrap().is_some());
             // Not a guest yet: an ordinary device.
             assert_eq!(s.guest_gate("123").await.unwrap(), None);
@@ -1149,7 +1193,7 @@ mod tests {
             assert!(s.open_assist(b"c1").await.unwrap().is_none());
             let again = s.redeem_assist(b"c1", "456", "", "", b"t2").await.unwrap();
             assert_eq!(again.err(), Some(RedeemError::Invalid));
-            assert_eq!(s.live_assist_count(me, "once").await.unwrap(), 0);
+            assert_eq!(s.live_assist_count(me, false).await.unwrap(), 0);
             // Only the owner may connect, and only the owner sees it.
             assert_eq!(s.guest_gate("123").await.unwrap(), Some(Some(me)));
             assert_eq!(s.guests_for(me).await.unwrap().len(), 1);
@@ -1167,7 +1211,7 @@ mod tests {
         run(async {
             let s = Store::memory().await;
             let me = s.create_user("me", "", "h", false).await.unwrap();
-            let a = s.create_assist("help", b"h1", "K7Q2-9XMA", me, "").await.unwrap();
+            let a = s.create_assist("help", b"h1", "K7Q2-9XMA", me, "", "").await.unwrap();
             assert_eq!(a.expires_at, None);
             assert!(s.redeem_assist(b"h1", "123", "", "", b"t1").await.unwrap().is_ok());
             let soon = s.redeem_assist(b"h1", "123", "", "", b"t2").await.unwrap();
@@ -1188,12 +1232,50 @@ mod tests {
     }
 
     #[test]
+    fn control_link_reaches_only_the_owners_computer() {
+        run(async {
+            let s = Store::memory().await;
+            let me = s.create_user("me", "", "h", false).await.unwrap();
+            let a = s.create_assist("control", b"c1", "", me, "", "111").await.unwrap();
+            assert!(a.expires_at.is_some());
+            assert_eq!(s.live_assist_count(me, false).await.unwrap(), 1);
+            let r = s.redeem_assist(b"c1", "999", "", "", b"t1").await.unwrap().unwrap();
+            assert_eq!(r.assist.target_id, "111");
+            // One time only.
+            let again = s.redeem_assist(b"c1", "998", "", "", b"t2").await.unwrap();
+            assert_eq!(again.err(), Some(RedeemError::Invalid));
+            // The token opens my computer and nothing else.
+            assert!(s.controller_gate(b"t1", "111").await.unwrap());
+            assert!(!s.controller_gate(b"t1", "222").await.unwrap());
+            assert!(!s.controller_gate(b"t2", "111").await.unwrap());
+            // The helper's computer is not a guest of mine: nobody reaches it.
+            assert_eq!(s.guest_gate("999").await.unwrap(), Some(None));
+            assert!(s.guests_for(me).await.unwrap().is_empty());
+            // Ending it closes the way in.
+            assert!(s.end_guest(b"t1").await.unwrap());
+            assert!(!s.controller_gate(b"t1", "111").await.unwrap());
+        });
+    }
+
+    #[test]
+    fn old_databases_get_new_columns() {
+        run(async {
+            let s = Store::memory().await;
+            // Running the migration again is harmless.
+            s.migrate().await.unwrap();
+            let me = s.create_user("me", "", "h", false).await.unwrap();
+            let a = s.create_assist("control", b"c1", "", me, "", "111").await.unwrap();
+            assert_eq!(s.assists_for(me).await.unwrap()[0].target_id, a.target_id);
+        });
+    }
+
+    #[test]
     fn revoking_a_link_ends_its_guests() {
         run(async {
             let s = Store::memory().await;
             let me = s.create_user("me", "", "h", false).await.unwrap();
             let other = s.create_user("other", "", "h", false).await.unwrap();
-            let a = s.create_assist("help", b"h1", "X", me, "").await.unwrap();
+            let a = s.create_assist("help", b"h1", "X", me, "", "").await.unwrap();
             s.redeem_assist(b"h1", "123", "", "", b"t1").await.unwrap().unwrap();
             assert!(!s.revoke_assist(a.id, other).await.unwrap());
             assert!(s.revoke_assist(a.id, me).await.unwrap());
@@ -1210,7 +1292,7 @@ mod tests {
         run(async {
             let s = Store::memory().await;
             let me = s.create_user("me", "", "h", false).await.unwrap();
-            s.create_assist("help", b"h1", "X", me, "").await.unwrap();
+            s.create_assist("help", b"h1", "X", me, "", "").await.unwrap();
             sqlx::query("update nx_user set disabled = 1")
                 .execute(&s.pool)
                 .await

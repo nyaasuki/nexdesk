@@ -21,6 +21,10 @@ const _kServerOptions = [
 ];
 
 const _kStateKey = 'nx-assist-state';
+
+/// Sent with connection requests instead of the account token while this
+/// computer controls a link owner's computer (read in ui_session_interface.rs).
+const _kGuestTokenKey = 'nx-guest-token';
 const _kHelpKey = 'nx-help-entries';
 
 class NxAssist {
@@ -54,8 +58,10 @@ class NxAssist {
     }
   }
 
-  /// Joins the link's server so its owner can connect. The person still
-  /// clicks "Allow" for every connection (approve mode "click").
+  /// Joins the link's server. To be helped ("once", "help"): so its owner
+  /// can connect, and the person still clicks "Allow" for every connection
+  /// (approve mode "click"). To help ("control"): so this computer can
+  /// connect to the owner's computer, `session.target`.
   static Future<NxGuestSession> start(NxAssistLink link) async {
     if (session.value != null ||
         bind.mainGetLocalOption(key: _kStateKey).isNotEmpty) {
@@ -75,6 +81,7 @@ class NxAssist {
       kind: '${body['kind'] ?? ''}',
       token: '${body['token'] ?? ''}',
       expiresAt: body['expires_at'] is int ? body['expires_at'] as int : 0,
+      target: '${body['target'] ?? ''}',
     );
     if (s.kind == 'help') addHelp(NxHelpEntry(link: l, helper: s.helper));
 
@@ -92,7 +99,11 @@ class NxAssist {
     await bind.mainSetOption(key: 'relay-server', value: '');
     await bind.mainSetOption(key: 'api-server', value: l.api);
     await bind.mainSetOption(key: 'key', value: l.key);
-    await bind.mainSetOption(key: 'approve-mode', value: 'click');
+    if (s.controls) {
+      await bind.mainSetLocalOption(key: _kGuestTokenKey, value: s.token);
+    } else {
+      await bind.mainSetOption(key: 'approve-mode', value: 'click');
+    }
 
     session.value = s;
     _expiry?.cancel();
@@ -130,6 +141,7 @@ class NxAssist {
       await bind.mainSetLocalOption(
           key: 'access_token', value: '${backup['access_token'] ?? ''}');
     }
+    await bind.mainSetLocalOption(key: _kGuestTokenKey, value: '');
     await bind.mainSetLocalOption(key: _kStateKey, value: '');
     session.value = null;
   }
@@ -191,8 +203,12 @@ Future<List<NxMyLink>> nxMyLinks() async {
 }
 
 Future<(NxMyLink, String)> nxCreateLink(String kind, String note) async {
-  final body =
-      await nxApiCall('POST', '/api/nx/assist', {'kind': kind, 'note': note});
+  final body = await nxApiCall('POST', '/api/nx/assist', {
+    'kind': kind,
+    'note': note,
+    // "control" lets the other person connect to this computer.
+    if (kind == 'control') 'id': await bind.mainGetMyId(),
+  });
   return (NxMyLink.fromJson(body), '${body['url'] ?? ''}');
 }
 
