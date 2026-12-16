@@ -177,6 +177,23 @@ flutter:
     - family: More
       fonts:
         - asset: assets/more.ttf
+    # nexdesk UI font (SIL OFL 1.1, assets/fonts/geist/OFL.txt)
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/geist/Geist-Regular.ttf
+        - asset: assets/fonts/geist/Geist-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/geist/Geist-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/geist/Geist-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/geist/Geist-Black.ttf
+          weight: 800
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/geist/GeistMono-Regular.ttf
+        - asset: assets/fonts/geist/GeistMono-Medium.ttf
+          weight: 500
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/assets-and-images/#resolution-aware.

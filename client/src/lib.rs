@@ -15,6 +15,8 @@ mod server;
 pub use self::server::*;
 mod client;
 mod lan;
+// nexdesk additions (one-time password rotation, LAN-only direct access)
+mod nexdesk;
 #[cfg(not(any(target_os = "ios")))]
 mod rendezvous_mediator;
 #[cfg(not(any(target_os = "ios")))]

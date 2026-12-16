@@ -476,10 +476,15 @@ impl Client {
             crate::get_rendezvous_server(1_000).await
         } else {
             if other_server == PUBLIC_SERVER {
+                // nexdesk: RENDEZVOUS_SERVERS is empty (no public server).
                 (
-                    check_port(RENDEZVOUS_SERVERS[0], RENDEZVOUS_PORT),
-                    RENDEZVOUS_SERVERS[1..]
+                    check_port(
+                        RENDEZVOUS_SERVERS.first().copied().unwrap_or_default(),
+                        RENDEZVOUS_PORT,
+                    ),
+                    RENDEZVOUS_SERVERS
                         .iter()
+                        .skip(1)
                         .map(|x| x.to_string())
                         .collect(),
                     true,

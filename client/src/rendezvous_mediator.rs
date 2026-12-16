@@ -1449,6 +1449,11 @@ async fn direct_server(server: ServerPtr) {
                 continue;
             }
             if let Ok(Ok((stream, addr))) = hbb_common::timeout(1000, l.accept()).await {
+                // nexdesk: direct IP access only from the local network.
+                if !crate::nexdesk::is_lan_addr(addr.ip()) {
+                    log::warn!("direct access from {} refused: not a LAN address", addr);
+                    continue;
+                }
                 stream.set_nodelay(true).ok();
                 log::info!("direct access from {}", addr);
                 let local_addr = stream
