@@ -192,6 +192,7 @@ const Map<String, (String, String)> _strings = {
   ),
   'session.closed.text0': ('{} 那边结束了控制。', '{} ended the session.'),
   'session.reconnect': ('重新连接', 'Reconnect'),
+  'session.disconnect': ('断开', 'Disconnect'),
 };
 
 /// Server errors come in English; show them translated when we know them.
