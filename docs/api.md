@@ -27,6 +27,7 @@
 | POST | `/api/nx/setup` | – | 首次初始化：`{code, username, password, display_name?, id?, uuid?}`，成为管理员并登录 |
 | POST | `/api/nx/register` | – | 用注册邀请建号：`{invite, username, password, display_name?, id?, uuid?}` |
 | GET | `/api/nx/me` | ✓ | 当前用户 |
+| PUT | `/api/nx/me` | ✓ | 改自己的昵称 `{display_name}`（≤32 字，任何文字） |
 | POST | `/api/nx/password` | ✓ | `{old_password, new_password}`，其他设备上的登录全部失效 |
 | GET | `/api/nx/devices` | ✓ | 我的设备（自己的 + 管理员分享给我的） |
 | PATCH 或 PUT | `/api/nx/devices/:id` | ✓ | 改名 `{alias}` |

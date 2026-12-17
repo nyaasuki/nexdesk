@@ -97,7 +97,7 @@ const Map<String, (String, String)> _strings = {
   'auth_username': ('用户名', 'Username'),
   'auth_password': ('密码', 'Password'),
   'auth_password_again': ('再输一次密码', 'Repeat password'),
-  'auth_display_name': ('显示名称（可选）', 'Display name (optional)'),
+  'auth_display_name': ('昵称（可选）', 'Nickname (optional)'),
   'auth_setup_code': ('初始化码', 'Setup code'),
   'auth_invite_code': ('注册邀请码', 'Invite code'),
   'auth_login': ('登录', 'Sign in'),
@@ -134,12 +134,12 @@ const Map<String, (String, String)> _strings = {
     '密码至少 8 位',
     'Password must be at least 8 characters'
   ),
-  'Username must be 2-32 letters, digits, \'_\', \'-\' or \'.\'': (
-    '用户名为 2–32 位字母、数字或 _ - .',
-    'Username must be 2-32 letters, digits, \'_\', \'-\' or \'.\''
+  'Username must be 2-32 English letters, digits, \'_\', \'-\' or \'.\'': (
+    '用户名为 2–32 位英文字母、数字或 _ - .',
+    'Username must be 2-32 English letters, digits, \'_\', \'-\' or \'.\''
   ),
   'Current password is wrong': ('当前密码不对', 'Current password is wrong'),
-  'Display name is too long': ('显示名太长', 'Display name is too long'),
+  'Display name is too long': ('昵称太长', 'Nickname is too long'),
   'Name is too long': ('名字太长', 'Name is too long'),
   'Password is too long': ('密码太长', 'Password is too long'),
   'Unknown user': ('没有这个账号', 'Unknown user'),

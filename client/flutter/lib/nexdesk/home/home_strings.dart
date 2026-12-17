@@ -102,6 +102,8 @@ const Map<String, (String, String)> _texts = {
   'account.guest': ('未登录', 'Not signed in'),
   'account.signout': ('退出登录', 'Sign out'),
   'account.signin': ('登录', 'Sign in'),
+  'account.nickname': ('修改昵称', 'Change nickname'),
+  'nickname.hint': ('别人看到的名字', 'The name others see'),
   'more.rename': ('重命名', 'Rename'),
   'more.copyId': ('复制 ID', 'Copy ID'),
   'more.remove': ('从我的设备中移除', 'Remove from my devices'),
@@ -132,10 +134,10 @@ const Map<String, (String, String)> _texts = {
   ),
   'admin.users.username': ('用户名', 'Username'),
   'admin.users.username.hint': (
-    '2–32 位字母、数字、_ - .',
-    '2–32 letters, digits, _ - .'
+    '2–32 位英文字母、数字、_ - .',
+    '2–32 English letters, digits, _ - .'
   ),
-  'admin.users.display': ('显示名称（可选）', 'Display name (optional)'),
+  'admin.users.display': ('昵称（可选）', 'Nickname (optional)'),
   'admin.users.password': ('初始密码', 'Initial password'),
   'admin.users.password.hint': (
     '至少 8 位，对方登录后可以自己改',

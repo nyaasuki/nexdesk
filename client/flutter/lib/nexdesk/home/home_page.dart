@@ -741,12 +741,26 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
           PopupMenuItem(
               enabled: false,
               child: Text(gFFI.userModel.displayNameOrUserName)),
+        if (signedIn)
+          PopupMenuItem(value: 'nick', child: Text(t('account.nickname'))),
         PopupMenuItem(
             value: signedIn ? 'out' : 'in',
             child: Text(t(signedIn ? 'account.signout' : 'account.signin'))),
       ],
     );
-    if (choice == 'out') {
+    if (choice == 'nick') {
+      final name = await _ask(t('account.nickname'), t('nickname.hint'),
+          gFFI.userModel.displayName.value);
+      if (name == null) return;
+      try {
+        await nxApiCall('PUT', '/api/nx/me', {'display_name': name.trim()});
+        gFFI.userModel.displayName.value = name.trim();
+        gFFI.userModel.refreshCurrentUser();
+        await _refresh();
+      } on NxApiException catch (e) {
+        showToast(e.message);
+      }
+    } else if (choice == 'out') {
       await gFFI.userModel.logOut();
       await _refresh();
     } else if (choice == 'in') {
@@ -774,6 +788,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
     return Obx(() {
       // Rebuild when the account changes.
       gFFI.userModel.userName.value;
+      gFFI.userModel.displayName.value;
       gFFI.userModel.isAdmin.value;
       final data = _data();
       if (_admin && !data.isAdmin) _admin = false;

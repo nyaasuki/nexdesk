@@ -41,7 +41,7 @@ pub fn router(app: AppRef) -> Router {
         .route("/api/nx/info", get(info))
         .route("/api/nx/setup", post(setup))
         .route("/api/nx/register", post(register))
-        .route("/api/nx/me", get(me))
+        .route("/api/nx/me", get(me).put(update_me))
         .route("/api/nx/password", post(change_password))
         .route("/api/nx/devices", get(my_devices))
         .route(
@@ -104,10 +104,13 @@ fn check_username(name: &str) -> ApiResult<String> {
     if !(2..=32).contains(&n)
         || !name
             .chars()
-            .all(|c| c.is_alphanumeric() || c == '_' || c == '-' || c == '.')
+            // ASCII only: look-alike letters from other scripts would let
+            // someone pass for another user (the username is what the
+            // assist prompt shows to tell people apart).
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
     {
         return Err(ApiError::bad(
-            "Username must be 2-32 letters, digits, '_', '-' or '.'",
+            "Username must be 2-32 English letters, digits, '_', '-' or '.'",
         ));
     }
     Ok(name.to_owned())
@@ -627,6 +630,29 @@ async fn me(auth: Auth) -> Json<Value> {
 }
 
 #[derive(Deserialize)]
+struct UpdateMeReq {
+    display_name: String,
+}
+
+/// Change my own nickname (display name).
+async fn update_me(
+    Extension(app): Extension<AppRef>,
+    auth: Auth,
+    ContentLengthLimit(Json(req)): Body<UpdateMeReq>,
+) -> ApiResult<Json<Value>> {
+    let display_name = check_display_name(&req.display_name)?;
+    app.store
+        .update_user(auth.user.id, Some(&display_name), None, None)
+        .await?;
+    let user = app
+        .store
+        .user_by_id(auth.user.id)
+        .await?
+        .ok_or_else(ApiError::not_found)?;
+    Ok(Json(user_json(&user)))
+}
+
+#[derive(Deserialize)]
 struct PasswordReq {
     old_password: String,
     new_password: String,
@@ -1024,7 +1050,9 @@ mod tests {
 
     #[test]
     fn usernames() {
-        assert!(check_username("岛风").is_ok());
+        assert!(check_username("岛风").is_err());
+        // Cyrillic "а" looks like Latin "a".
+        assert!(check_username("d\u{0430}o").is_err());
         assert!(check_username("dao.feng-1").is_ok());
         assert!(check_username("a").is_err());
         assert!(check_username("has space").is_err());
