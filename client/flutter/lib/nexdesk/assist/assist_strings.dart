@@ -23,8 +23,12 @@ const Map<String, (String, String)> _texts = {
   ),
 
   // one confirm for every way a code comes in
-  'ask.server': ('连接到 {0} 的服务器？', 'Connect to {0}\'s server?'),
-  'ask.host': ('连接到服务器 {0}？', 'Connect to the server {0}?'),
+  'ask.once': ('允许 {0} 控制你的电脑？', 'Let {0} control your computer?'),
+  'ask.help': ('添加向 {0} 求助的入口？', 'Add a way to ask {0} for help?'),
+  'ask.host': (
+    '允许服务器 {0} 上的人控制你的电脑？',
+    'Let someone on {0} control your computer?'
+  ),
   'ask.control': ('连接 {0} 的电脑？', 'Connect to {0}\'s computer?'),
   'ask.lan': ('连接 {0}？', 'Connect to {0}?'),
   'ask.allow': ('允许', 'Allow'),

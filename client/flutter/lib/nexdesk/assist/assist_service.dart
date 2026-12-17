@@ -171,9 +171,19 @@ class NxAssist {
 
   /// `(kind, helper)` of a link without using it.
   static Future<(String, String)> peek(NxAssistLink link) async {
+    final (kind, helper, _) = await peekWho(link);
+    return (kind, helper);
+  }
+
+  /// Kind, the link owner's display name and their username on the server.
+  static Future<(String, String, String)> peekWho(NxAssistLink link) async {
     final body =
         await nxPublicPost(link.api, '/api/nx/guest/peek', {'code': link.code});
-    return ('${body['kind'] ?? ''}', '${body['helper'] ?? ''}');
+    return (
+      '${body['kind'] ?? ''}',
+      '${body['helper'] ?? ''}',
+      '${body['helper_username'] ?? ''}'
+    );
   }
 
   // ---- help links kept here ----
@@ -318,14 +328,17 @@ Future<(String, String)> nxCodeQuestion(
   final l = c.link!;
   final host = Uri.parse(l.api).host;
   try {
-    final (kind, helper) =
-        await NxAssist.peek(l).timeout(const Duration(seconds: 6));
+    final (kind, helper, user) =
+        await NxAssist.peekWho(l).timeout(const Duration(seconds: 6));
     if (helper.isNotEmpty) {
-      return (
-        nxAssistT(
-            zh, kind == 'control' ? 'ask.control' : 'ask.server', [helper]),
-        host
-      );
+      final key = switch (kind) {
+        'control' => 'ask.control',
+        'help' => 'ask.help',
+        _ => 'ask.once',
+      };
+      // The username can't be faked on that server; the display name can.
+      final who = user.isNotEmpty && user != helper ? '@$user · ' : '';
+      return (nxAssistT(zh, key, [helper]), '$who$host');
     }
   } on NxApiException {
     rethrow;
