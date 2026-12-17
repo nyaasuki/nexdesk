@@ -717,3 +717,72 @@ class NxMenuRow extends StatelessWidget {
     );
   }
 }
+
+/// "请别人协助我": paste the helper's code, or copy mine for them.
+class NxGetHelp extends StatefulWidget {
+  final bool zh;
+
+  /// No signed-in server: my code only works on the local network.
+  final bool lanOnly;
+  final Future<void> Function() onPaste;
+  final Future<void> Function() onCopy;
+
+  const NxGetHelp(
+      {super.key,
+      required this.zh,
+      required this.lanOnly,
+      required this.onPaste,
+      required this.onCopy});
+
+  @override
+  State<NxGetHelp> createState() => _NxGetHelpState();
+}
+
+class _NxGetHelpState extends State<NxGetHelp> {
+  bool _pasting = false;
+  bool _copying = false;
+
+  String t(String k) => nxAssistT(widget.zh, k);
+
+  Future<void> _run(Future<void> Function() f, void Function(bool) set) async {
+    setState(() => set(true));
+    try {
+      await f();
+    } finally {
+      if (mounted) setState(() => set(false));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NxColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        NxButton(
+          label: t('get.paste'),
+          icon: Icons.content_paste_rounded,
+          expand: true,
+          height: 48,
+          loading: _pasting,
+          onPressed: () => _run(widget.onPaste, (v) => _pasting = v),
+        ),
+        const SizedBox(height: 12),
+        NxButton(
+          label: t('get.copy'),
+          icon: Icons.copy_rounded,
+          kind: NxButtonKind.outline,
+          expand: true,
+          height: 48,
+          loading: _copying,
+          onPressed: () => _run(widget.onCopy, (v) => _copying = v),
+        ),
+        const SizedBox(height: 8),
+        Text(t(widget.lanOnly ? 'get.lan' : 'get.server'),
+            textAlign: TextAlign.center,
+            style: nxText(context, size: 12, color: c.muted)),
+      ],
+    );
+  }
+}

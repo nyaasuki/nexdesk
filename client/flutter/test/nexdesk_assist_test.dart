@@ -180,4 +180,53 @@ void main() {
     expect(find.text('向 岛风 求助'), findsOneWidget);
     expect(find.text('添加'), findsOneWidget);
   });
+
+  group('help codes', () {
+    test('server code round trip', () {
+      final link = NxAssistLink.parse('https://desk.example.com/a/ABCD-EFGH')!;
+      final text = NxAssistCode.server(link).encode();
+      expect(text, startsWith('NX.'));
+      expect(text.contains('='), isFalse);
+      final back = NxAssistCode.parse('  $text\n')!;
+      expect(back.isLan, isFalse);
+      expect(back.link!.api, 'https://desk.example.com');
+      expect(back.link!.code, 'ABCD-EFGH');
+    });
+
+    test('lan code round trip and best address', () {
+      final text =
+          const NxAssistCode.lan(['10.0.0.249', '192.168.56.1'], 'zxhbry')
+              .encode();
+      final back = NxAssistCode.parse('协助码：$text')!;
+      expect(back.isLan, isTrue);
+      expect(back.password, 'zxhbry');
+      expect(back.bestIp(['192.168.56.20']), '192.168.56.1');
+      expect(back.bestIp(['172.16.0.2']), '10.0.0.249');
+    });
+
+    test('links paste as codes too; junk does not', () {
+      expect(NxAssistCode.parse('https://desk.example.com/a/ABCD-EFGH'),
+          isNotNull);
+      expect(NxAssistCode.parse('123456789'), isNull);
+      expect(NxAssistCode.parse('NX.@@@'), isNull);
+      expect(NxAssistCode.parse('NX.THx8MS4yLjM'), isNull); // L||1.2.3
+    });
+  });
+
+  testWidgets('get help shows paste first, local-network note', (tester) async {
+    var pasted = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: NxGetHelp(
+                zh: true,
+                lanOnly: true,
+                onPaste: () async => pasted++,
+                onCopy: () async {}))));
+    expect(find.text('粘贴对方的协助码'), findsOneWidget);
+    expect(find.text('复制我的协助码'), findsOneWidget);
+    expect(find.text('仅限本地网络'), findsOneWidget);
+    await tester.tap(find.text('粘贴对方的协助码'));
+    await tester.pump();
+    expect(pasted, 1);
+  });
 }

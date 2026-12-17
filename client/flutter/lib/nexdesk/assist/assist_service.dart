@@ -231,3 +231,30 @@ Future<(NxMyLink, String)> nxCreateLink(String kind, String note) async {
 }
 
 Future<void> nxRevokeLink(int id) => nxApiCall('DELETE', '/api/nx/assist/$id');
+
+(int, NxAssistCode)? _myLastCode;
+
+/// "复制我的协助码". Signed in to a server: a one-time "control" link for
+/// this computer, reused while it is still unused so copying twice doesn't
+/// use up links. Otherwise: this computer's LAN addresses and one-time
+/// password (local network only).
+Future<NxAssistCode> nxMyAssistCode({required bool signedIn}) async {
+  if (signedIn) {
+    final last = _myLastCode;
+    if (last != null) {
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final still = (await nxMyLinks()).any((l) =>
+          l.id == last.$1 && l.usedAt == null && (l.expiresAt ?? 0) > now + 60);
+      if (still) return last.$2;
+    }
+    final (made, url) = await nxCreateLink('control', '');
+    final link = NxAssistLink.parse(url);
+    if (link == null) throw NxApiException('Bad link from server');
+    final code = NxAssistCode.server(link);
+    _myLastCode = (made.id, code);
+    return code;
+  }
+  final ips = await nxLanAddresses();
+  final pw = await bind.mainGetTemporaryPassword();
+  return NxAssistCode.lan(ips, pw);
+}

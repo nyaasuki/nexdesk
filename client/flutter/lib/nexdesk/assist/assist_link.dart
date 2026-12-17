@@ -215,3 +215,78 @@ class NxMyLink {
         usedAt: j['used_at'] is int ? j['used_at'] as int : null,
       );
 }
+
+/// A 协助码: one string that carries everything the other person needs,
+/// pasted with one button. `NX.` + base64url of
+/// - `S|<api>|<link code>`: a link on a nexdesk server, or
+/// - `L|<one-time password>|<ip>,<ip>`: this computer on the local network.
+class NxAssistCode {
+  final NxAssistLink? link;
+  final List<String> ips;
+  final String password;
+
+  const NxAssistCode.server(NxAssistLink this.link)
+      : ips = const [],
+        password = '';
+  const NxAssistCode.lan(this.ips, this.password) : link = null;
+
+  bool get isLan => link == null;
+
+  static const _prefix = 'NX.';
+
+  String encode() {
+    final body = link != null
+        ? 'S|${link!.api}|${link!.code}'
+        : 'L|$password|${ips.join(',')}';
+    return _prefix + base64Url.encode(utf8.encode(body)).replaceAll('=', '');
+  }
+
+  /// A pasted 协助码, or a link (`https://host/a/CODE`, `nexdesk://…`).
+  static NxAssistCode? parse(String text) {
+    final s = text.replaceAll(RegExp(r'\s'), '');
+    final link = NxAssistLink.parse(s);
+    if (link != null) return NxAssistCode.server(link);
+    final at = s.toUpperCase().indexOf(_prefix);
+    if (at < 0) return null;
+    var b64 = s.substring(at + _prefix.length);
+    final end = RegExp(r'[^A-Za-z0-9_-]').firstMatch(b64);
+    if (end != null) b64 = b64.substring(0, end.start);
+    final String body;
+    try {
+      body = utf8.decode(base64Url.decode(base64Url.normalize(b64)));
+    } catch (_) {
+      return null;
+    }
+    final p = body.split('|');
+    if (p.length != 3) return null;
+    if (p[0] == 'S') {
+      final l = NxAssistLink.parse('${p[1]}/a/${p[2]}');
+      return l == null ? null : NxAssistCode.server(l);
+    }
+    if (p[0] == 'L') {
+      final ips = p[2].split(',').where((ip) => _Ip.isIPv4(ip)).toList();
+      if (ips.isEmpty || p[1].isEmpty) return null;
+      return NxAssistCode.lan(ips, p[1]);
+    }
+    return null;
+  }
+
+  /// The address to try first: the one on the same /24 as one of [mine].
+  String bestIp(List<String> mine) {
+    String net(String ip) => ip.substring(0, ip.lastIndexOf('.'));
+    final nets = mine.where(_Ip.isIPv4).map(net).toSet();
+    return ips.firstWhere((ip) => nets.contains(net(ip)),
+        orElse: () => ips.first);
+  }
+}
+
+class _Ip {
+  static bool isIPv4(String s) {
+    final p = s.split('.');
+    return p.length == 4 &&
+        p.every((x) {
+          final n = int.tryParse(x);
+          return n != null && n >= 0 && n <= 255 && '$n' == x;
+        });
+  }
+}

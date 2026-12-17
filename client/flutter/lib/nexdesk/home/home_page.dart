@@ -361,6 +361,7 @@ class _NxHomePageState extends State<NxHomePage> {
       groups.add(NxGroup(
         id: 'server',
         name: _host,
+        isServer: true,
         role: _signedOut
             ? nxHomeT(_zh, 'role.primary')
             : isAdmin
@@ -508,55 +509,66 @@ class _NxHomePageState extends State<NxHomePage> {
     ).whenComplete(ctrl.dispose);
   }
 
+  bool get _serverSignedIn =>
+      _host.isNotEmpty && gFFI.userModel.isLogin && !_signedOut;
+
+  /// A 协助码 or link: join the helper's server, or connect on the LAN.
+  void _openCode(NxAssistCode code) {
+    if (code.isLan) {
+      connect(context, code.bestIp(_myIps), password: code.password);
+    } else {
+      _startAssist(code.link!);
+    }
+  }
+
+  /// Returns whether the clipboard held a 协助码.
+  Future<bool> _pasteCode() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final code = NxAssistCode.parse(data?.text ?? '');
+    if (code == null) {
+      showToast(ta('get.none'));
+      return false;
+    }
+    _openCode(code);
+    return true;
+  }
+
+  Future<void> _copyCode() async {
+    try {
+      final code = await nxMyAssistCode(signedIn: _serverSignedIn);
+      if (code.isLan && code.ips.isEmpty) {
+        showToast(ta('get.noip'));
+        return;
+      }
+      await Clipboard.setData(ClipboardData(text: code.encode()));
+      showToast(ta('get.copied'));
+    } on NxApiException catch (e) {
+      showToast(e.message);
+    } catch (e) {
+      showToast('$e');
+    }
+  }
+
   void _assist() {
-    final hours = int.tryParse(bind.mainGetOptionSync(
-            key: 'nx-temporary-password-rotate-hours')) ??
-        2;
     showDialog(
       context: context,
       builder: (context) {
-        final model = gFFI.serverModel;
-        final idLabel = _host.isEmpty ? t('assist.ip') : t('assist.id');
-        final idValue = _host.isEmpty ? _myIps.join('  ') : _spaced(_myId);
         return NxDialog(
           title: t('assist.title'),
-          actions: [
-            NxButton(
-                label: t('assist.refresh'),
-                kind: NxButtonKind.outline,
-                icon: Icons.refresh,
-                onPressed: () => bind.mainUpdateTemporaryPassword()),
-            NxButton(
-                label: t('assist.copy'),
-                icon: Icons.copy_rounded,
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(
-                      text: '$idLabel: $idValue\n'
-                          '${t('assist.otp')}: ${model.serverPasswd.text}'));
-                  showToast(t('more.copied'));
-                }),
-          ],
+          actions: const [],
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(t('assist.body'),
-                  style: nxText(context,
-                      size: 13, color: NxColors.of(context).muted)),
-              const SizedBox(height: 16),
-              _BigValue(label: idLabel, value: idValue.isEmpty ? '–' : idValue),
-              const SizedBox(height: 12),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: model.serverPasswd,
-                builder: (context, v, _) =>
-                    _BigValue(label: t('assist.otp'), value: v.text),
+              NxGetHelp(
+                zh: _zh,
+                lanOnly: !_serverSignedIn,
+                onPaste: () async {
+                  final nav = Navigator.of(context);
+                  if (await _pasteCode()) nav.pop();
+                },
+                onCopy: _copyCode,
               ),
-              if (hours > 0) ...[
-                const SizedBox(height: 8),
-                Text(t('assist.otp.note', [hours]),
-                    style: nxText(context,
-                        size: 12, color: NxColors.of(context).muted)),
-              ],
               if (_host.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 Divider(height: 1, color: NxColors.of(context).border),
@@ -566,7 +578,7 @@ class _NxHomePageState extends State<NxHomePage> {
                 const SizedBox(height: 8),
                 NxHelpOthers(
                   zh: _zh,
-                  signedIn: gFFI.userModel.isLogin && !_signedOut,
+                  signedIn: _serverSignedIn,
                   load: nxMyLinks,
                   create: nxCreateLink,
                   revoke: nxRevokeLink,
@@ -747,7 +759,14 @@ class _NxHomePageState extends State<NxHomePage> {
           onConnect: (d) => _connect(d),
           onFileTransfer: (d) => _connect(d, files: true),
           onMore: _more,
-          onSearchSubmit: (text) => connect(context, text.replaceAll(' ', '')),
+          onSearchSubmit: (text) {
+            final code = NxAssistCode.parse(text);
+            if (code != null) {
+              _openCode(code);
+            } else {
+              connect(context, text.replaceAll(' ', ''));
+            }
+          },
           onToggleTheme: _toggleTheme,
           onAssist: _assist,
           onAdmin: () => setState(() => _admin = true),
@@ -762,37 +781,6 @@ class _NxHomePageState extends State<NxHomePage> {
   }
 }
 
-class _BigValue extends StatelessWidget {
-  final String label;
-  final String value;
-  const _BigValue({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = NxColors.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: c.soft,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: nxText(context, size: 12, color: c.muted)),
-          const SizedBox(height: 2),
-          SelectableText(value,
-              style: nxText(context,
-                  size: 22, weight: FontWeight.w600, mono: true)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The stock help cards (install, permissions...) restyled as a quiet
-/// banner for the nexdesk home page.
 class NxHelpBanner extends StatelessWidget {
   final String title;
   final String content;

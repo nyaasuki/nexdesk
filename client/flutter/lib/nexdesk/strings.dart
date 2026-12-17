@@ -33,29 +33,15 @@ const Map<String, (String, String)> _strings = {
   // onboarding: choose
   'ob_title': ('你想怎么用 nexdesk？', 'How will you use nexdesk?'),
   'ob_subtitle': (
-    '选一个开始的方式。之后随时可以在底部 Dock 的“+”里添加服务器。',
-    'Pick a way to start. You can add servers any time from the + in the dock.'
+    '之后随时可以在 Dock 的“+”里添加服务器。',
+    'You can add a server any time from the + in the dock.'
   ),
-  'ob_server': ('我有服务器', 'I have a server'),
-  'ob_server_desc': (
-    '自己搭的，或者别人给了你地址。登录后所有设备自动同步。',
-    'Your own, or one someone gave you. Sign in to sync your devices.'
-  ),
-  'ob_assist': ('请别人协助我', 'Let someone help me'),
-  'ob_assist_desc': (
-    '把本机的连接信息告诉对方，让对方远程帮你。',
-    'Share this computer\'s details so someone can connect and help.'
-  ),
-  'ob_lan': ('只连局域网设备', 'Local network only'),
-  'ob_lan_desc': (
-    '不需要服务器，同一网络里的电脑用 IP 直接连接。',
-    'No server needed. Computers on the same network connect by IP.'
-  ),
-  'ob_skip': ('先跳过', 'Skip for now'),
-  'ob_skip_desc': (
-    '直接进入首页，需要时再添加服务器。',
-    'Go to the home page and add a server when you need one.'
-  ),
+  'ob_server': ('连接自己的服务器', 'Connect my server'),
+  'ob_server_desc': ('登录后所有设备自动同步。', 'Sign in to sync your devices.'),
+  'ob_assist': ('请别人协助', 'Get help'),
+  'ob_assist_desc': ('复制一段代码发给对方。', 'Copy a code and send it.'),
+  'ob_skip': ('跳过', 'Skip'),
+  'ob_skip_desc': ('直接进入首页。', 'Go to the home page.'),
   'ob_back': ('返回', 'Back'),
   'ob_continue': ('继续', 'Continue'),
   'ob_done': ('完成', 'Done'),
@@ -125,36 +111,11 @@ const Map<String, (String, String)> _strings = {
   'auth_fill_all': ('请填完整', 'Please fill in every field'),
 
   // onboarding: assist
-  'assist_title': ('请别人协助我', 'Let someone help me'),
+  'assist_title': ('请别人协助', 'Get help'),
   'assist_subtitle': (
-    '把下面的信息发给协助你的人。一次性密码每 2 小时自动更换，也会在每次协助结束后更换。',
-    'Send this to the person helping you. The one-time password changes every 2 hours and after each session.'
+    '粘贴对方发来的协助码，或者复制我的发给对方。',
+    'Paste the code they sent, or copy yours and send it.'
   ),
-  'assist_id': ('本机 ID', 'This computer\'s ID'),
-  'assist_lan_ip': ('本机局域网 IP', 'Local network IP'),
-  'assist_password': ('一次性密码', 'One-time password'),
-  'assist_no_server': (
-    '还没有服务器，只有同一网络里的人能用 IP 连进来。如果对方给了你服务器地址，先添加服务器。',
-    'With no server, only people on your network can connect by IP. If the helper gave you a server address, add it first.'
-  ),
-  'assist_add_server': ('对方给了我服务器地址', 'The helper gave me a server'),
-  'assist_copy': ('复制', 'Copy'),
-  'assist_copied': ('已复制', 'Copied'),
-
-  // onboarding: LAN
-  'lan_title': ('只连局域网设备', 'Local network only'),
-  'lan_subtitle': (
-    '同一网络里的电脑可以用 IP 直接连这台电脑。设置一个访问密码，别人连进来时要输入它。只接受局域网内的连接。',
-    'Computers on your network can connect to this one by IP. Set an access password that others must enter. Only connections from your local network are accepted.'
-  ),
-  'lan_password': ('访问密码', 'Access password'),
-  'lan_password_short': ('访问密码至少 6 位', 'At least 6 characters'),
-  'lan_password_failed': (
-    '密码没有设置成功，请换一个再试',
-    'Couldn\'t set that password, try another'
-  ),
-  'lan_your_ips': ('其他电脑用这个地址连接本机：{}', 'Other computers connect to: {}'),
-  'lan_no_ip': ('暂时没有找到局域网地址', 'No local network address found yet'),
 
   // errors from the server (nexdesk API messages)
   'Wrong username or password': ('用户名或密码错误', 'Wrong username or password'),

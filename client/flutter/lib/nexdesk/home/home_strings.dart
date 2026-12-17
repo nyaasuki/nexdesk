@@ -8,8 +8,8 @@ NxHomeText nxHomeText(bool zh) {
   return NxHomeText(
     title: t('我的设备', 'My devices'),
     summary: (on, off, servers) => zh
-        ? '$on 台在线 · $off 台离线${servers > 1 ? ' · $servers 个分组' : ''}'
-        : '$on online · $off offline${servers > 1 ? ' · $servers groups' : ''}',
+        ? '$on 台在线 · $off 台离线${servers > 1 ? ' · $servers 台服务器' : ''}'
+        : '$on online · $off offline${servers > 1 ? ' · $servers servers' : ''}',
     recent: t('最近连接', 'Recent'),
     searchHint: t('搜索设备或输入 ID 连接', 'Search or enter an ID'),
     serverFilterLabel: t('服务器', 'Server'),
@@ -113,19 +113,6 @@ const Map<String, (String, String)> _texts = {
   'common.ok': ('确定', 'OK'),
   'common.cancel': ('取消', 'Cancel'),
   'assist.title': ('远程协助', 'Remote help'),
-  'assist.body': (
-    '把下面的信息发给帮你的人，对方输入后即可连接这台电脑。',
-    'Send this to the person helping you so they can connect to this computer.'
-  ),
-  'assist.id': ('ID', 'ID'),
-  'assist.ip': ('局域网地址', 'LAN address'),
-  'assist.otp': ('一次性密码', 'One-time password'),
-  'assist.otp.note': (
-    '每 {0} 小时自动更换，用过后也可以手动换一个。',
-    'Changes every {0} hours; you can also refresh it now.'
-  ),
-  'assist.refresh': ('换一个', 'New password'),
-  'assist.copy': ('复制全部', 'Copy all'),
   'perm.mac': (
     '还没有授予屏幕录制权限，别人连上来会看不到画面。',
     'Screen recording is not allowed yet, so others will see a blank screen.'

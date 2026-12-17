@@ -10,6 +10,15 @@ String nxAssistT(bool zh, String key, [List<Object> args = const []]) {
 }
 
 const Map<String, (String, String)> _texts = {
+  // get help: one code each way
+  'get.paste': ('粘贴对方的协助码', 'Paste their help code'),
+  'get.copy': ('复制我的协助码', 'Copy my help code'),
+  'get.lan': ('仅限本地网络', 'Local network only'),
+  'get.server': ('30 分钟内有效', 'Valid for 30 minutes'),
+  'get.copied': ('已复制协助码', 'Help code copied'),
+  'get.none': ('剪贴板里没有协助码', 'No help code in the clipboard'),
+  'get.noip': ('没有找到局域网地址', 'No local network address found'),
+
   // helper side
   'others.title': ('协助链接', 'Links'),
   'others.once': ('我帮对方', 'I help them'),

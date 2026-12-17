@@ -62,6 +62,10 @@ class NxGroup {
   /// "主服务器", "管理员", "成员", "局域网"...
   final String role;
   final bool primary;
+
+  /// A nexdesk server. Only these appear in the server filter; "本机",
+  /// "局域网" and "临时协助" are groups, not servers.
+  final bool isServer;
   final String host;
   final String note;
   final bool canManage;
@@ -77,6 +81,7 @@ class NxGroup {
     required this.name,
     required this.role,
     this.primary = false,
+    this.isServer = false,
     this.host = '',
     this.note = '',
     this.canManage = false,
@@ -383,12 +388,11 @@ class _NxHomeViewState extends State<NxHomeView> {
     final c = NxColors.of(context);
     final t = widget.text;
     final dark = c.dark;
-    final total = widget.data.groups.length;
+    final servers = widget.data.groups.where((g) => g.isServer).toList();
     final current = _server == null
-        ? '${t.all} · $total'
-        : widget.data.groups
-            .firstWhere((g) => g.id == _server,
-                orElse: () => widget.data.groups.first)
+        ? t.all
+        : servers
+            .firstWhere((g) => g.id == _server, orElse: () => servers.first)
             .name;
     return Container(
       height: 60,
@@ -398,12 +402,13 @@ class _NxHomeViewState extends State<NxHomeView> {
       child: Row(
         children: [
           const NxWordmark(),
-          Container(
-              width: 1,
-              height: 18,
-              color: c.border,
-              margin: const EdgeInsets.symmetric(horizontal: 16)),
-          if (total > 0)
+          if (servers.isNotEmpty)
+            Container(
+                width: 1,
+                height: 18,
+                color: c.border,
+                margin: const EdgeInsets.symmetric(horizontal: 16)),
+          if (servers.isNotEmpty)
             PopupMenuButton<String?>(
               tooltip: '',
               offset: const Offset(0, 40),
@@ -415,9 +420,8 @@ class _NxHomeViewState extends State<NxHomeView> {
               onSelected: (v) => setState(() => _server = v),
               itemBuilder: (_) => [
                 PopupMenuItem<String?>(
-                    value: null,
-                    child: Text('${t.all} · $total', style: nxText(context))),
-                for (final g in widget.data.groups)
+                    value: null, child: Text(t.all, style: nxText(context))),
+                for (final g in servers)
                   PopupMenuItem<String?>(
                       value: g.id, child: Text(g.name, style: nxText(context))),
               ],
@@ -508,9 +512,11 @@ class _NxHomeViewState extends State<NxHomeView> {
                         shape: BoxShape.circle,
                         color: c.soft,
                         border: Border.all(color: c.border)),
-                    child: Text(widget.data.avatarText,
-                        style:
-                            nxText(context, size: 13, weight: FontWeight.w600)),
+                    child: widget.data.avatarText.isEmpty
+                        ? Icon(Icons.person_outline, size: 18, color: c.muted)
+                        : Text(widget.data.avatarText,
+                            style: nxText(context,
+                                size: 13, weight: FontWeight.w600)),
                   ),
                 ),
               ),
@@ -547,7 +553,8 @@ class _NxHomeViewState extends State<NxHomeView> {
         count((d) => d.status == NxStatus.offline)
       ),
     ];
-    final summary = t.summary(on, off, widget.data.groups.length);
+    final summary =
+        t.summary(on, off, widget.data.groups.where((g) => g.isServer).length);
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.end,
