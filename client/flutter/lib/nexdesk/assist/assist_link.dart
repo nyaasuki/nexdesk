@@ -219,7 +219,9 @@ class NxMyLink {
 /// A 协助码: one string that carries everything the other person needs.
 /// `nx1-` + base64url (no padding) of
 /// - `S|<server>|<api>|<key>|<link code>`: a link on a nexdesk server, or
-/// - `L|<one-time password>|<ip>,<ip>`: this computer on the local network.
+/// - `L||<ip>,<ip>`: this computer on the local network. The middle field
+///   (a password) is left empty: like every temporary code, the person
+///   being helped still clicks 允许 when the other side connects.
 class NxAssistCode {
   final NxAssistLink? link;
   final List<String> ips;
@@ -269,7 +271,7 @@ class NxAssistCode {
     }
     if (p[0] == 'L' && p.length == 3) {
       final ips = p[2].split(',').where(_Ip.isIPv4).toList();
-      if (ips.isEmpty || p[1].isEmpty) return null;
+      if (ips.isEmpty) return null;
       return NxAssistCode.lan(ips, p[1]);
     }
     return null;

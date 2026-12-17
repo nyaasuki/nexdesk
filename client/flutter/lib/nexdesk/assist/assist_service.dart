@@ -276,7 +276,8 @@ Future<String?> nxMyAssistText(
   }
   final ips = await nxLanAddresses();
   if (ips.isEmpty) return null;
-  final code = NxAssistCode.lan(ips, await bind.mainGetTemporaryPassword());
+  // No password in it: they connect, and this computer clicks 允许.
+  final code = NxAssistCode.lan(ips, '');
   nxSeenCode(code);
   return nxAssistT(zh, 'get.mytext', [code.encode()]);
 }

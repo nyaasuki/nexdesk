@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_hbb/common.dart';
@@ -290,3 +291,31 @@ Future<void> nxRenameDevice(String id, String alias) => _authed(
 /// Removes the device from the account (it is no longer listed).
 Future<void> nxReleaseDevice(String id) =>
     _authed('DELETE', '/api/nx/devices/${Uri.encodeComponent(id)}');
+
+const _kDeviceKey = 'nx-device-key';
+const _kDeviceKeySent = 'nx-device-key-sent';
+
+/// Makes this computer's device key if it has none, and gives it to the
+/// signed-in account's server once (see OPTION_DEVICE_KEY in
+/// src/nexdesk.rs). Failures are retried on the next refresh.
+Future<void> nxSyncDeviceKey(String host, String user) async {
+  if (host.isEmpty || user.isEmpty) return;
+  var key = bind.mainGetOptionSync(key: _kDeviceKey);
+  if (key.length < 32) {
+    const chars =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    final r = Random.secure();
+    key = List.generate(48, (_) => chars[r.nextInt(chars.length)]).join();
+    await bind.mainSetOption(key: _kDeviceKey, value: key);
+  }
+  final id = await bind.mainGetMyId();
+  final mark = '$host|$user|$id|${key.substring(key.length - 8)}';
+  if (bind.mainGetLocalOption(key: _kDeviceKeySent) == mark) return;
+  try {
+    await nxApiCall(
+        'PUT', '/api/nx/devices/${Uri.encodeComponent(id)}/key', {'key': key});
+    await bind.mainSetLocalOption(key: _kDeviceKeySent, value: mark);
+  } catch (_) {
+    // Not claimed yet, or offline: next time.
+  }
+}

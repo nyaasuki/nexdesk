@@ -813,7 +813,8 @@ class _NxGetHelpState extends State<NxGetHelp> {
   }
 }
 
-/// The one confirm every 协助码 goes through, wherever it came from.
+/// The one confirm every 协助码 goes through, wherever it came from: the
+/// first of a temporary code's two steps (连接 here, 允许 when they connect).
 class NxConfirmCode extends StatelessWidget {
   final bool zh;
   final String question;
@@ -835,7 +836,7 @@ class NxConfirmCode extends StatelessWidget {
             kind: NxButtonKind.outline,
             onPressed: () => Navigator.pop(context, false)),
         NxButton(
-            label: nxAssistT(zh, 'ask.allow'),
+            label: nxAssistT(zh, 'ask.connect'),
             onPressed: () => Navigator.pop(context, true)),
       ],
       child: Text(detail,

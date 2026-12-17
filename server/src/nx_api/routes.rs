@@ -50,6 +50,7 @@ pub fn router(app: AppRef) -> Router {
                 .put(rename_device)
                 .delete(remove_device),
         )
+        .route("/api/nx/devices/:id/key", put(set_device_key))
         .route("/api/nx/keychain", get(get_keychain).put(put_keychain))
         .route(
             "/api/nx/admin/users",
@@ -297,6 +298,9 @@ async fn device_json(app: &AppRef, row: &DeviceRow, viewer: i64) -> Value {
         "version": d.version,
         "owner": row.owner_name,
         "own": d.owner_id == Some(viewer),
+        // The owner's computers sign in to their own devices with this,
+        // no password or click. Nobody else ever gets it.
+        "key": if d.owner_id == Some(viewer) { d.access_key.as_str() } else { "" },
         "status": status,
         "last_online": last_online,
     })
@@ -627,6 +631,32 @@ async fn sysinfo_ver() -> String {
 
 async fn me(auth: Auth) -> Json<Value> {
     Json(user_json(&auth.user))
+}
+
+#[derive(Deserialize)]
+struct DeviceKeyReq {
+    key: String,
+}
+
+/// A device signed in to my account sets its own key (src/nexdesk.rs).
+async fn set_device_key(
+    Extension(app): Extension<AppRef>,
+    auth: Auth,
+    Path(id): Path<String>,
+    ContentLengthLimit(Json(req)): Body<DeviceKeyReq>,
+) -> ApiResult<Json<Value>> {
+    let ok = (32..=128).contains(&req.key.len())
+        && req
+            .key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if !ok {
+        return Err(ApiError::bad("Bad device key"));
+    }
+    if !app.store.set_device_key(&id, auth.user.id, &req.key).await? {
+        return Err(ApiError::not_found());
+    }
+    Ok(Json(json!({})))
 }
 
 #[derive(Deserialize)]
