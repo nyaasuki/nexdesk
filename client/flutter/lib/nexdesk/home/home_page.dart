@@ -22,6 +22,7 @@ import '../menu.dart';
 import '../onboarding_page.dart';
 import '../server_api.dart';
 import '../session/session_ui.dart';
+import '../settings/settings_page.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'admin_page.dart';
@@ -70,6 +71,9 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
 
   /// Showing the server admin page instead of the devices.
   bool _admin = false;
+  bool _settings = false;
+  String _version = '';
+  late final _settingsApi = _NxSettingsApiImpl(this);
   String _addAddress = '';
 
   String t(String key, [List<Object> args = const []]) =>
@@ -82,6 +86,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     gFFI.recentPeersModel.addListener(_changed);
+    bind.mainGetVersion().then((v) => _version = v);
     gFFI.lanPeersModel.addListener(_lanChanged);
     _reloadLocal();
     bind.mainLoadRecentPeers();
@@ -763,6 +768,10 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
             icon: signedIn ? Icons.logout_rounded : Icons.login_rounded),
       ],
     );
+    await _accountAction(choice);
+  }
+
+  Future<void> _accountAction(String? choice) async {
     if (choice == 'nick') {
       final name = await _ask(t('account.nickname'), t('nickname.hint'),
           gFFI.userModel.displayName.value);
@@ -808,6 +817,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
       final data = _data();
       if (_admin && !data.isAdmin) _admin = false;
       final guest = NxAssist.session.value;
+      final settings = _settings && guest == null;
       return NxHomeView(
         data: data,
         page: guest != null
@@ -821,22 +831,28 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
                   showToast(ta('guest.ended'));
                 },
               )
-            : _admin
-                ? NxAdminPage(
-                    key: ValueKey(_host),
-                    zh: _zh,
-                    host: _host,
-                    myName: gFFI.userModel.userName.value,
-                    onSignedOut: () {
-                      setState(() => _admin = false);
-                      _refresh();
-                    },
-                    call: nxAdminCall,
-                    toast: showToast,
-                  )
-                : null,
+            : settings
+                ? NxSettingsPage(zh: _zh, api: _settingsApi)
+                : _admin
+                    ? NxAdminPage(
+                        key: ValueKey(_host),
+                        zh: _zh,
+                        host: _host,
+                        myName: gFFI.userModel.userName.value,
+                        onSignedOut: () {
+                          setState(() => _admin = false);
+                          _refresh();
+                        },
+                        call: nxAdminCall,
+                        toast: showToast,
+                      )
+                    : null,
+        activePage: settings ? 'settings' : (_admin ? 'admin' : null),
         onDevices: () {
-          setState(() => _admin = false);
+          setState(() {
+            _admin = false;
+            _settings = false;
+          });
           _refresh();
         },
         text: nxHomeText(_zh),
@@ -856,12 +872,21 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
           },
           onToggleTheme: _toggleTheme,
           onAssist: _assist,
-          onAdmin: () => setState(() => _admin = true),
-          onSettings: () => DesktopTabPage.onAddSetting(),
+          onAdmin: () => setState(() {
+            _admin = true;
+            _settings = false;
+          }),
+          onSettings: () => setState(() {
+            _settings = true;
+            _admin = false;
+          }),
           onAdd: _addMenu,
           onHelp: NxAssist.helpEntries.value.isEmpty ? null : _helpList,
           onAccount: _account,
-          onManage: (_) => setState(() => _admin = true),
+          onManage: (_) => setState(() {
+            _admin = true;
+            _settings = false;
+          }),
         ),
       );
     });
@@ -931,4 +956,71 @@ class NxHelpBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+class _NxSettingsApiImpl extends NxSettingsApi {
+  final _NxHomePageState home;
+  _NxSettingsApiImpl(this.home);
+
+  @override
+  String option(String key) => bind.mainGetOptionSync(key: key);
+  @override
+  Future<void> setOption(String key, String value) =>
+      bind.mainSetOption(key: key, value: value);
+  @override
+  String localOption(String key) => bind.mainGetLocalOption(key: key);
+  @override
+  Future<void> setLocalOption(String key, String value) =>
+      bind.mainSetLocalOption(key: key, value: value);
+  @override
+  String userDefault(String key) => bind.mainGetUserDefaultOption(key: key);
+  @override
+  Future<void> setUserDefault(String key, String value) =>
+      bind.mainSetUserDefaultOption(key: key, value: value);
+
+  @override
+  String get myId => gFFI.serverModel.serverId.text;
+  @override
+  String get oneTimePassword => gFFI.serverModel.serverPasswd.text;
+  @override
+  String get version => home._version;
+  @override
+  ThemeMode get themeMode => MyTheme.getThemeModePreference();
+  @override
+  ({String nickname, String username, String server})? get account {
+    final u = gFFI.userModel;
+    if (!u.isLogin || home._signedOut) return null;
+    return (
+      nickname: u.displayNameOrUserName,
+      username: u.userName.value,
+      server: home._host,
+    );
+  }
+
+  @override
+  Future<void> setThemeMode(ThemeMode mode) => MyTheme.changeDarkMode(mode);
+  @override
+  Future<void> languageChanged() async {
+    nxResetLanguageCache();
+    reloadAllWindows();
+    bind.mainChangeLanguage(lang: bind.mainGetLocalOption(key: 'lang'));
+  }
+
+  @override
+  Future<bool> setPermanentPassword(String password) =>
+      bind.mainSetPermanentPasswordWithResult(password: password);
+  @override
+  Future<void> refreshOneTimePassword() => bind.mainUpdateTemporaryPassword();
+  @override
+  void editNickname() => home._accountAction('nick');
+  @override
+  void signOut() => home._accountAction('out');
+  @override
+  void signIn() => home._accountAction('in');
+  @override
+  void openAll() => DesktopTabPage.onAddSetting();
+  @override
+  void toast(String text) => showToast(text);
+  @override
+  Listenable get changes => gFFI.serverModel;
 }

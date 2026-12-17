@@ -228,6 +228,9 @@ class NxHomeView extends StatefulWidget {
   /// Another page (server admin) shown in place of the devices, with the
   /// header and dock kept. [onDevices] goes back to the devices.
   final Widget? page;
+
+  /// Which dock item the [page] belongs to: 'admin' or 'settings'.
+  final String? activePage;
   final VoidCallback? onDevices;
 
   const NxHomeView({
@@ -237,6 +240,7 @@ class NxHomeView extends StatefulWidget {
     required this.on,
     this.notices,
     this.page,
+    this.activePage,
     this.onDevices,
   });
 
@@ -848,14 +852,14 @@ class _NxHomeViewState extends State<NxHomeView> {
           Icons.verified_user_outlined,
           t.dockAdmin,
           nxShortcutLabel('3'),
-          widget.page != null,
+          widget.activePage == 'admin',
           widget.on.onAdmin
         ),
       (
         Icons.tune,
         t.dockSettings,
         nxShortcutLabel(','),
-        false,
+        widget.activePage == 'settings',
         widget.on.onSettings
       ),
     ];
