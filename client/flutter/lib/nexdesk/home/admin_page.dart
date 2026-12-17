@@ -164,16 +164,35 @@ class _NxAdminPageState extends State<NxAdminPage> {
                           weight: FontWeight.w600,
                           letterSpacing: -0.4)),
                   const SizedBox(height: 4),
-                  Text(widget.host,
-                      style: nxText(context,
-                          size: 13, color: c.muted, mono: true)),
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                          text: widget.host,
+                          style: nxText(context, size: 13, mono: true)),
+                      TextSpan(text: '  ·  ${t('admin.closedReg')}'),
+                    ]),
+                    style: nxText(context, size: 13, color: c.muted),
+                  ),
                 ],
               ),
             ),
-            _tabs(context),
+            NxButton(
+                label: t('admin.invites.add'),
+                icon: Icons.mail_outline_rounded,
+                kind: NxButtonKind.outline,
+                height: 34,
+                onPressed: _addInvite),
+            const SizedBox(width: 8),
+            NxButton(
+                label: t('admin.users.add'),
+                icon: Icons.add,
+                height: 34,
+                onPressed: _addUser),
           ],
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
+        _tabs(context),
+        const SizedBox(height: 16),
         _toolbar(context),
         const SizedBox(height: 12),
         if (_error != null)
@@ -203,19 +222,17 @@ class _NxAdminPageState extends State<NxAdminPage> {
   Widget _tabs(BuildContext context) {
     final c = NxColors.of(context);
     final tabs = [
-      (_Tab.users, t('admin.tab.users')),
-      (_Tab.invites, t('admin.tab.invites')),
-      (_Tab.devices, t('admin.tab.devices')),
-      (_Tab.log, t('admin.tab.log')),
+      (_Tab.users, t('admin.tab.users'), _users.length),
+      (_Tab.invites, t('admin.tab.invites'), _invites.length),
+      (_Tab.devices, t('admin.tab.devices'), _devices.length),
+      (_Tab.log, t('admin.tab.log'), 0),
     ];
     return Container(
-      padding: const EdgeInsets.all(3),
       decoration:
-          BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(8)),
+          BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          for (final (tab, label) in tabs)
+          for (final (tab, label, count) in tabs)
             GestureDetector(
               onTap: () {
                 if (_tab == tab) return;
@@ -226,25 +243,34 @@ class _NxAdminPageState extends State<NxAdminPage> {
                 cursor: SystemMouseCursors.click,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 120),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  height: 38,
+                  margin: const EdgeInsets.only(right: 22),
                   decoration: BoxDecoration(
-                    color: _tab == tab ? c.card : Colors.transparent,
-                    borderRadius: BorderRadius.circular(6),
-                    boxShadow: _tab == tab
-                        ? const [
-                            BoxShadow(
-                                color: Color(0x1409090B),
-                                blurRadius: 2,
-                                offset: Offset(0, 1))
-                          ]
-                        : null,
+                    border: Border(
+                        bottom: BorderSide(
+                            width: 2,
+                            color: _tab == tab ? c.fg : Colors.transparent)),
                   ),
-                  child: Text(label,
-                      style: nxText(context,
-                          size: 13,
-                          weight: FontWeight.w500,
-                          color: _tab == tab ? c.fg : c.muted)),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(label,
+                          style: nxText(context,
+                              size: 14,
+                              weight: _tab == tab
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: _tab == tab ? c.fg : c.muted)),
+                      if (count > 0) ...[
+                        const SizedBox(width: 6),
+                        Text('$count',
+                            style: nxText(context,
+                                size: 12,
+                                weight: FontWeight.w500,
+                                color: c.muted)),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -255,15 +281,11 @@ class _NxAdminPageState extends State<NxAdminPage> {
 
   Widget _toolbar(BuildContext context) {
     final c = NxColors.of(context);
-    final (note, action, onAction) = switch (_tab) {
-      _Tab.users => (t('admin.users.note'), t('admin.users.add'), _addUser),
-      _Tab.invites => (
-          t('admin.invites.note'),
-          t('admin.invites.add'),
-          _addInvite
-        ),
-      _Tab.devices => (t('admin.devices.note'), null, null),
-      _Tab.log => ('', null, null),
+    final note = switch (_tab) {
+      _Tab.users => t('admin.users.note'),
+      _Tab.invites => t('admin.invites.note'),
+      _Tab.devices => t('admin.devices.note'),
+      _Tab.log => '',
     };
     return Row(
       children: [
@@ -274,11 +296,6 @@ class _NxAdminPageState extends State<NxAdminPage> {
             tooltip: '',
             icon: Icon(Icons.refresh, size: 18, color: c.muted),
             onPressed: _loading ? null : _load),
-        if (action != null) ...[
-          const SizedBox(width: 6),
-          NxButton(
-              label: action, icon: Icons.add, height: 32, onPressed: onAction),
-        ],
       ],
     );
   }
