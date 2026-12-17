@@ -113,8 +113,8 @@ const Map<String, (String, String)> _strings = {
   // onboarding: assist
   'assist_title': ('请别人协助', 'Get help'),
   'assist_subtitle': (
-    '粘贴对方发来的协助码，或者复制我的发给对方。',
-    'Paste the code they sent, or copy yours and send it.'
+    '复制对方发来的那段话，再点下面的按钮。',
+    'Copy the message they sent, then press the button.'
   ),
 
   // errors from the server (nexdesk API messages)

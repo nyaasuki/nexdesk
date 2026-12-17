@@ -38,7 +38,7 @@ class NxHomePage extends StatefulWidget {
   State<NxHomePage> createState() => _NxHomePageState();
 }
 
-class _NxHomePageState extends State<NxHomePage> {
+class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   // Read each build: the language can change in settings.
   bool get _zh => nxIsChinese();
   Timer? _timer;
@@ -88,7 +88,23 @@ class _NxHomePageState extends State<NxHomePage> {
     NxAssist.session.addListener(_assistChanged);
     NxAssist.helpEntries.addListener(_changed);
     NxAssist.pending.addListener(_openPending);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _openPending());
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _openPending();
+      await _checkClipboard();
+    });
+  }
+
+  /// Coming back to the app with a 协助码 copied (e.g. from WeChat): offer it.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkClipboard();
+  }
+
+  Future<void> _checkClipboard() async {
+    if (_offering || !mounted) return;
+    final code = await nxClipboardCode(fresh: true);
+    if (code != null) await _offerCode(code);
   }
 
   @override
@@ -100,6 +116,7 @@ class _NxHomePageState extends State<NxHomePage> {
     NxAssist.session.removeListener(_assistChanged);
     NxAssist.helpEntries.removeListener(_changed);
     NxAssist.pending.removeListener(_openPending);
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -116,7 +133,39 @@ class _NxHomePageState extends State<NxHomePage> {
     final link = NxAssist.pending.value;
     if (link == null || !mounted) return;
     NxAssist.pending.value = null;
-    await _startAssist(link);
+    final ok = NxAssist.approved;
+    NxAssist.approved = null;
+    if (ok != null && ok.sameAs(link)) {
+      await _startAssist(link);
+    } else {
+      await _offerCode(NxAssistCode.server(link));
+    }
+  }
+
+  bool _offering = false;
+
+  /// Every 协助码 and link ends here: one question, then "允许".
+  Future<void> _offerCode(NxAssistCode code) async {
+    if (_offering) return;
+    _offering = true;
+    try {
+      nxSeenCode(code);
+      final String question, detail;
+      try {
+        (question, detail) = await nxCodeQuestion(code, _zh, _myIps);
+      } on NxApiException catch (e) {
+        showToast(ta('guest.failed', [e.message]));
+        return;
+      }
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+          context: context,
+          builder: (_) =>
+              NxConfirmCode(zh: _zh, question: question, detail: detail));
+      if (ok == true && mounted) _openCode(code);
+    } finally {
+      _offering = false;
+    }
   }
 
   Future<void> _startAssist(NxAssistLink link) async {
@@ -521,26 +570,22 @@ class _NxHomePageState extends State<NxHomePage> {
     }
   }
 
-  /// Returns whether the clipboard held a 协助码.
-  Future<bool> _pasteCode() async {
+  /// The 协助码 or link on the clipboard, or a toast saying there is none.
+  Future<NxAssistCode?> _pasted() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final code = NxAssistCode.parse(data?.text ?? '');
-    if (code == null) {
-      showToast(ta('get.none'));
-      return false;
-    }
-    _openCode(code);
-    return true;
+    if (code == null) showToast(ta('get.none'));
+    return code;
   }
 
   Future<void> _copyCode() async {
     try {
-      final code = await nxMyAssistCode(signedIn: _serverSignedIn);
-      if (code.isLan && code.ips.isEmpty) {
+      final text = await nxMyAssistText(signedIn: _serverSignedIn, zh: _zh);
+      if (text == null) {
         showToast(ta('get.noip'));
         return;
       }
-      await Clipboard.setData(ClipboardData(text: code.encode()));
+      await Clipboard.setData(ClipboardData(text: text));
       showToast(ta('get.copied'));
     } on NxApiException catch (e) {
       showToast(e.message);
@@ -549,7 +594,14 @@ class _NxHomePageState extends State<NxHomePage> {
     }
   }
 
-  void _assist() {
+  Future<void> _assist() async {
+    // A code is already copied: skip straight to the question.
+    final copied = await nxClipboardCode();
+    if (copied != null) {
+      await _offerCode(copied);
+      return;
+    }
+    if (!mounted) return;
     showDialog(
       context: context,
       builder: (context) {
@@ -565,7 +617,10 @@ class _NxHomePageState extends State<NxHomePage> {
                 lanOnly: !_serverSignedIn,
                 onPaste: () async {
                   final nav = Navigator.of(context);
-                  if (await _pasteCode()) nav.pop();
+                  final code = await _pasted();
+                  if (code == null) return;
+                  nav.pop();
+                  _offerCode(code);
                 },
                 onCopy: _copyCode,
               ),
@@ -586,6 +641,7 @@ class _NxHomePageState extends State<NxHomePage> {
                     Clipboard.setData(ClipboardData(text: text));
                     showToast(ta('common.copied'));
                   },
+                  codeFor: nxCodeForMyLink,
                 ),
               ],
             ],
@@ -762,7 +818,7 @@ class _NxHomePageState extends State<NxHomePage> {
           onSearchSubmit: (text) {
             final code = NxAssistCode.parse(text);
             if (code != null) {
-              _openCode(code);
+              _offerCode(code);
             } else {
               connect(context, text.replaceAll(' ', ''));
             }

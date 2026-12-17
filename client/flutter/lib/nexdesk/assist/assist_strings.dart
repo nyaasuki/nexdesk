@@ -11,13 +11,23 @@ String nxAssistT(bool zh, String key, [List<Object> args = const []]) {
 
 const Map<String, (String, String)> _texts = {
   // get help: one code each way
-  'get.paste': ('粘贴对方的协助码', 'Paste their help code'),
+  'get.paste': ('粘贴协助码', 'Paste help code'),
   'get.copy': ('复制我的协助码', 'Copy my help code'),
-  'get.lan': ('仅限本地网络', 'Local network only'),
-  'get.server': ('30 分钟内有效', 'Valid for 30 minutes'),
+  'get.copy.lan': ('复制我的协助码（仅限本地网络）', 'Copy my help code (local network only)'),
   'get.copied': ('已复制协助码', 'Help code copied'),
   'get.none': ('剪贴板里没有协助码', 'No help code in the clipboard'),
   'get.noip': ('没有找到局域网地址', 'No local network address found'),
+  'get.mytext': (
+    '用 nexdesk 打开这个协助码，就能连接我的电脑：{0}',
+    'Open this help code in nexdesk to connect to my computer: {0}'
+  ),
+
+  // one confirm for every way a code comes in
+  'ask.server': ('连接到 {0} 的服务器？', 'Connect to {0}\'s server?'),
+  'ask.host': ('连接到服务器 {0}？', 'Connect to the server {0}?'),
+  'ask.control': ('连接 {0} 的电脑？', 'Connect to {0}\'s computer?'),
+  'ask.lan': ('连接 {0}？', 'Connect to {0}?'),
+  'ask.allow': ('允许', 'Allow'),
 
   // helper side
   'others.title': ('协助链接', 'Links'),
@@ -50,16 +60,16 @@ const Map<String, (String, String)> _texts = {
   'share.title.help': ('求助入口已生成', 'Ask-for-help link ready'),
   'share.body': ('把下面这段话发给对方：', 'Send this to them:'),
   'share.text.once': (
-    '点这个链接，我就能帮你看电脑（30 分钟内有效）：{0}',
-    'Open this link so I can help with your computer (valid 30 minutes): {0}'
+    '点这个链接，我就能帮你看电脑（30 分钟内有效）：{0}\n协助码：{1}',
+    'Open this link so I can help with your computer (valid 30 minutes): {0}\nHelp code: {1}'
   ),
   'share.text.control': (
-    '点这个链接，帮我看看电脑（30 分钟内有效）：{0}',
-    'Open this link to help with my computer (valid 30 minutes): {0}'
+    '点这个链接，帮我看看电脑（30 分钟内有效）：{0}\n协助码：{1}',
+    'Open this link to help with my computer (valid 30 minutes): {0}\nHelp code: {1}'
   ),
   'share.text.help': (
-    '以后电脑有问题，点这个链接就能找我帮忙：{0}',
-    'Whenever your computer needs help, open this link to ask me: {0}'
+    '以后电脑有问题，点这个链接就能找我帮忙：{0}\n协助码：{1}',
+    'Whenever your computer needs help, open this link to ask me: {0}\nHelp code: {1}'
   ),
   'share.once.note': ('本链接只显示一次', 'This link is shown only once'),
   'share.copy': ('复制', 'Copy'),

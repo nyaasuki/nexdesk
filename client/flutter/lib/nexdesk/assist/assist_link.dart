@@ -216,9 +216,9 @@ class NxMyLink {
       );
 }
 
-/// A 协助码: one string that carries everything the other person needs,
-/// pasted with one button. `NX.` + base64url of
-/// - `S|<api>|<link code>`: a link on a nexdesk server, or
+/// A 协助码: one string that carries everything the other person needs.
+/// `nx1-` + base64url (no padding) of
+/// - `S|<server>|<api>|<key>|<link code>`: a link on a nexdesk server, or
 /// - `L|<one-time password>|<ip>,<ip>`: this computer on the local network.
 class NxAssistCode {
   final NxAssistLink? link;
@@ -232,43 +232,56 @@ class NxAssistCode {
 
   bool get isLan => link == null;
 
-  static const _prefix = 'NX.';
+  static const prefix = 'nx1-';
 
   String encode() {
-    final body = link != null
-        ? 'S|${link!.api}|${link!.code}'
+    final l = link;
+    final body = l != null
+        ? 'S|${l.server}|${l.api}|${l.key}|${l.code}'
         : 'L|$password|${ips.join(',')}';
-    return _prefix + base64Url.encode(utf8.encode(body)).replaceAll('=', '');
+    return prefix + base64Url.encode(utf8.encode(body)).replaceAll('=', '');
   }
 
-  /// A pasted 协助码, or a link (`https://host/a/CODE`, `nexdesk://…`).
-  static NxAssistCode? parse(String text) {
-    final s = text.replaceAll(RegExp(r'\s'), '');
-    final link = NxAssistLink.parse(s);
-    if (link != null) return NxAssistCode.server(link);
-    final at = s.toUpperCase().indexOf(_prefix);
-    if (at < 0) return null;
-    var b64 = s.substring(at + _prefix.length);
-    final end = RegExp(r'[^A-Za-z0-9_-]').firstMatch(b64);
-    if (end != null) b64 = b64.substring(0, end.start);
+  /// Only an `nx1-` code, anywhere in [text] (e.g. a whole pasted message).
+  /// What the clipboard check uses, so ordinary links never pop up.
+  static NxAssistCode? find(String text) {
+    final m =
+        RegExp(r'nx1-([A-Za-z0-9_-]+)', caseSensitive: false).firstMatch(text);
+    if (m == null) return null;
     final String body;
     try {
-      body = utf8.decode(base64Url.decode(base64Url.normalize(b64)));
+      body = utf8.decode(base64Url.decode(base64Url.normalize(m.group(1)!)));
     } catch (_) {
       return null;
     }
     final p = body.split('|');
-    if (p.length != 3) return null;
-    if (p[0] == 'S') {
-      final l = NxAssistLink.parse('${p[1]}/a/${p[2]}');
-      return l == null ? null : NxAssistCode.server(l);
+    if (p[0] == 'S' && p.length == 5) {
+      final l = NxAssistLink.fromJson(
+          {'server': p[1], 'api': p[2], 'key': p[3], 'code': p[4]});
+      if (l == null) return null;
+      return NxAssistCode.server(l.server.isEmpty
+          ? NxAssistLink(
+              server: Uri.parse(l.api).host,
+              api: l.api,
+              key: l.key,
+              code: l.code)
+          : l);
     }
-    if (p[0] == 'L') {
-      final ips = p[2].split(',').where((ip) => _Ip.isIPv4(ip)).toList();
+    if (p[0] == 'L' && p.length == 3) {
+      final ips = p[2].split(',').where(_Ip.isIPv4).toList();
       if (ips.isEmpty || p[1].isEmpty) return null;
       return NxAssistCode.lan(ips, p[1]);
     }
     return null;
+  }
+
+  /// What a person pastes or types: an `nx1-` code, or a link
+  /// (`https://host/a/CODE`, `nexdesk://…`).
+  static NxAssistCode? parse(String text) {
+    final code = find(text);
+    if (code != null) return code;
+    final link = NxAssistLink.parse(text.trim());
+    return link == null ? null : NxAssistCode.server(link);
   }
 
   /// The address to try first: the one on the same /24 as one of [mine].

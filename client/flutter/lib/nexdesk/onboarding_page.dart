@@ -42,7 +42,8 @@ class NxOnboardingPage extends StatefulWidget {
   State<NxOnboardingPage> createState() => _NxOnboardingPageState();
 }
 
-class _NxOnboardingPageState extends State<NxOnboardingPage> {
+class _NxOnboardingPageState extends State<NxOnboardingPage>
+    with WidgetsBindingObserver {
   _Step _step = _Step.choose;
   final List<_Step> _history = [];
 
@@ -74,6 +75,40 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
     nxLanAddresses().then((ips) {
       if (mounted) setState(() => _lanIps = ips);
     });
+    WidgetsBinding.instance.addObserver(this);
+    if (!widget.serverOnly) {
+      NxAssist.pending.addListener(_fromPending);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (NxAssist.pending.value != null) {
+          _fromPending();
+        } else {
+          _checkClipboard();
+        }
+      });
+    }
+  }
+
+  /// Opened from a help link or the downloaded exe: ask here, before the
+  /// home page exists.
+  void _fromPending() {
+    final link = NxAssist.pending.value;
+    final ok = NxAssist.approved;
+    if (link == null || (ok != null && ok.sameAs(link))) return;
+    NxAssist.pending.value = null;
+    _offerCode(NxAssistCode.server(link));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !widget.serverOnly) {
+      _checkClipboard();
+    }
+  }
+
+  /// Opened right after copying a help message: offer it at once.
+  Future<void> _checkClipboard() async {
+    final code = await nxClipboardCode(fresh: true);
+    if (code != null) await _offerCode(code);
   }
 
   @override
@@ -88,6 +123,8 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
     ]) {
       c.dispose();
     }
+    WidgetsBinding.instance.removeObserver(this);
+    NxAssist.pending.removeListener(_fromPending);
     super.dispose();
   }
 
@@ -267,7 +304,7 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
   Widget _choose(BuildContext context) {
     final List<(IconData, String, VoidCallback)> options = [
       (Icons.dns_outlined, 'ob_server', () => _go(_Step.server)),
-      (Icons.support_agent_outlined, 'ob_assist', () => _go(_Step.assist)),
+      (Icons.support_agent_outlined, 'ob_assist', _getHelp),
       (Icons.arrow_forward, 'ob_skip', _finish),
     ];
     return Column(
@@ -460,6 +497,51 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
       bind.mainGetOptionSync(key: 'custom-rendezvous-server').isNotEmpty &&
       gFFI.userModel.isLogin;
 
+  /// "请别人协助": a code already copied goes straight to the question.
+  Future<void> _getHelp() async {
+    final code = await nxClipboardCode();
+    if (code != null) {
+      await _offerCode(code);
+    } else {
+      _go(_Step.assist);
+    }
+  }
+
+  bool _offering = false;
+
+  /// The same question as on the home page, then hand over and go home.
+  Future<void> _offerCode(NxAssistCode code) async {
+    if (_offering) return;
+    _offering = true;
+    final zh = nxIsChinese();
+    try {
+      nxSeenCode(code);
+      final String question, detail;
+      try {
+        (question, detail) = await nxCodeQuestion(code, zh, _lanIps);
+      } on NxApiException catch (e) {
+        showToast(nxAssistT(zh, 'guest.failed', [e.message]));
+        return;
+      }
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+          context: context,
+          builder: (_) =>
+              NxConfirmCode(zh: zh, question: question, detail: detail));
+      if (ok != true || !mounted) return;
+      if (code.isLan) {
+        connect(context, code.bestIp(_lanIps), password: code.password);
+      } else {
+        // The home page joins the helper's server without asking again.
+        NxAssist.approved = code.link;
+        NxAssist.pending.value = code.link;
+      }
+      await _finish();
+    } finally {
+      _offering = false;
+    }
+  }
+
   Future<void> _pasteCode() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final code = NxAssistCode.parse(data?.text ?? '');
@@ -467,26 +549,18 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
       showToast(nxAssistT(nxIsChinese(), 'get.none'));
       return;
     }
-    if (code.isLan) {
-      if (mounted) {
-        connect(context, code.bestIp(_lanIps), password: code.password);
-      }
-    } else {
-      // The home page picks it up and joins the helper's server.
-      NxAssist.pending.value = code.link;
-    }
-    await _finish();
+    await _offerCode(code);
   }
 
   Future<void> _copyCode() async {
     final zh = nxIsChinese();
     try {
-      final code = await nxMyAssistCode(signedIn: _signedIn);
-      if (code.isLan && code.ips.isEmpty) {
+      final text = await nxMyAssistText(signedIn: _signedIn, zh: zh);
+      if (text == null) {
         showToast(nxAssistT(zh, 'get.noip'));
         return;
       }
-      await Clipboard.setData(ClipboardData(text: code.encode()));
+      await Clipboard.setData(ClipboardData(text: text));
       showToast(nxAssistT(zh, 'get.copied'));
     } catch (e) {
       showToast('$e');
