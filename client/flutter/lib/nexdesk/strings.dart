@@ -206,6 +206,9 @@ const Map<String, (String, String)> _strings = {
   'toolbar.record': ('录屏', 'Record'),
   'toolbar.stopRecord': ('停止录屏', 'Stop recording'),
   'toolbar.autoHide': ('工具栏自动隐藏', 'Auto-hide toolbar'),
+  'files.hours': ('{} 小时', '{} h'),
+  'files.minutes': ('{} 分钟', '{} min'),
+  'files.seconds': ('{} 秒', '{} s'),
 };
 
 /// Server errors come in English; show them translated when we know them.
