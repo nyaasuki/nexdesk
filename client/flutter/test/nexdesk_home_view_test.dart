@@ -32,9 +32,9 @@ final sample = NxHomeData(
         ]),
     const NxGroup(
         id: 'lan',
-        name: '同一网络中的设备',
-        role: '局域网',
-        emptyText: '还没有发现同一网络中的设备',
+        name: '附近的设备',
+        role: '',
+        emptyText: '还没有发现附近的设备',
         emptyAction: '重新查找'),
   ],
   recent: [_d('2', 'MacBook Air', NxStatus.busy, p: NxPlatform.macos)],
@@ -100,7 +100,7 @@ void main() {
       expect(find.text('在线 · 本机'), findsOneWidget);
       expect(find.text('异常'), findsOneWidget);
       expect(find.text('离线'), findsWidgets);
-      expect(find.text('还没有发现同一网络中的设备'), findsOneWidget);
+      expect(find.text('还没有发现附近的设备'), findsOneWidget);
     });
   }
 
@@ -110,7 +110,7 @@ void main() {
     await tester.tap(find.text('服务器'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('home.example.com'), findsWidgets);
-    expect(find.text('同一网络中的设备'), findsOneWidget); // group title only
+    expect(find.text('附近的设备'), findsOneWidget); // group title only
   });
 
   testWidgets('no server: no server filter, default avatar', (tester) async {

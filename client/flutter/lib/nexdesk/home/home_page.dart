@@ -433,23 +433,26 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
       known.add(_myId);
     }
 
+    // "附近的设备": LAN devices no server group already shows. Always last;
+    // with a server it only appears when something is left over.
     final lan = gFFI.lanPeersModel.peers
         .where((p) => p.id != _myId && !known.contains(p.id))
         .map((p) => _fromPeer(p, lan: true))
         .toList();
-    groups.add(NxGroup(
-      id: 'lan',
-      name: t('group.lan'),
-      role: t('role.lan'),
-      note: t('group.lan.note'),
-      devices: lan,
-      emptyText: lan.isEmpty ? t('group.lan.empty') : null,
-      emptyAction: lan.isEmpty ? t('group.lan.scan') : null,
-      onEmptyAction: () {
-        bind.mainDiscover();
-        showToast(t('group.lan.scan'));
-      },
-    ));
+    if (_host.isEmpty || lan.isNotEmpty) {
+      groups.add(NxGroup(
+        id: 'lan',
+        name: t('group.lan'),
+        role: '',
+        devices: lan,
+        emptyText: lan.isEmpty ? t('group.lan.empty') : null,
+        emptyAction: lan.isEmpty ? t('group.lan.scan') : null,
+        onEmptyAction: () {
+          bind.mainDiscover();
+          showToast(t('group.lan.scan'));
+        },
+      ));
+    }
 
     // Recent: prefer the live status the server or LAN already knows.
     final byId = {

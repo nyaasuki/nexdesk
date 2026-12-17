@@ -74,10 +74,8 @@ const Map<String, (String, String)> _texts = {
   'role.primary': ('主服务器', 'Main server'),
   'role.admin': ('管理员', 'Admin'),
   'role.member': ('成员', 'Member'),
-  'role.lan': ('局域网', 'Local network'),
-  'group.lan': ('同一网络中的设备', 'Devices on this network'),
-  'group.lan.note': ('局域网直连，不经过服务器', 'Direct, not through a server'),
-  'group.lan.empty': ('还没有发现同一网络中的设备', 'No devices found on this network yet'),
+  'group.lan': ('附近的设备', 'Nearby devices'),
+  'group.lan.empty': ('还没有发现附近的设备', 'No nearby devices found yet'),
   'group.lan.scan': ('重新查找', 'Search again'),
   'group.local': ('本机', 'This computer'),
   'group.local.empty': (
