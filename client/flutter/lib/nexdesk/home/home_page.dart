@@ -427,7 +427,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
       groups.add(NxGroup(
         id: 'local',
         name: t('group.local'),
-        role: t('group.local.note'),
+        role: '',
         devices: [if (_myId.isNotEmpty) _self()],
       ));
       known.add(_myId);

@@ -80,7 +80,6 @@ const Map<String, (String, String)> _texts = {
   'group.lan.empty': ('还没有发现同一网络中的设备', 'No devices found on this network yet'),
   'group.lan.scan': ('重新查找', 'Search again'),
   'group.local': ('本机', 'This computer'),
-  'group.local.note': ('还没有添加服务器', 'No server added yet'),
   'group.local.empty': (
     '添加服务器并登录后，你的所有设备都会显示在这里',
     'Add a server and sign in to see all your devices here'

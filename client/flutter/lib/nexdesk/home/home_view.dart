@@ -761,9 +761,12 @@ class _NxHomeViewState extends State<NxHomeView> {
 
   Widget _cards(BuildContext context, List<NxDevice> devices) {
     return LayoutBuilder(builder: (context, box) {
+      // About 220–260 wide: 5 columns on a full-size window (v4), 3 on
+      // the smallest, so one card never takes half the page.
       const gap = 16.0;
-      final cols = (box.maxWidth / 250).floor().clamp(2, 6);
-      final w = (box.maxWidth - gap * (cols - 1)) / cols;
+      const minW = 220.0;
+      final cols = ((box.maxWidth + gap) / (minW + gap)).floor().clamp(2, 6);
+      final w = ((box.maxWidth - gap * (cols - 1)) / cols).clamp(0.0, 260.0);
       return Wrap(
         spacing: gap,
         runSpacing: gap,
@@ -892,9 +895,10 @@ class _NxHomeViewState extends State<NxHomeView> {
               margin: const EdgeInsets.fromLTRB(4, 0, 10, 8)),
           _DockItem(
               key: _addKey,
-              icon: Icons.add,
+              icon: Icons.add_rounded,
+              // The plus glyph is drawn smaller than the other icons.
+              iconSize: 27,
               label: t.dockAdd,
-              dashed: true,
               onTap: () {
                 final box =
                     _addKey.currentContext?.findRenderObject() as RenderBox?;
@@ -1294,7 +1298,7 @@ class _DockItem extends StatefulWidget {
   final String label;
   final String? shortcut;
   final bool active;
-  final bool dashed;
+  final double iconSize;
   final VoidCallback onTap;
   const _DockItem({
     super.key,
@@ -1303,7 +1307,7 @@ class _DockItem extends StatefulWidget {
     required this.onTap,
     this.shortcut,
     this.active = false,
-    this.dashed = false,
+    this.iconSize = 21,
   });
 
   @override
@@ -1355,19 +1359,15 @@ class _DockItemState extends State<_DockItem>
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: widget.dashed
-                      ? (_hover ? c.soft : Colors.transparent)
-                      : (widget.active || _hover ? c.soft : Colors.transparent),
+                  color: widget.active || _hover ? c.soft : Colors.transparent,
                   borderRadius: BorderRadius.circular(13),
-                  border: widget.dashed ? Border.all(color: c.border) : null,
                 ),
                 child: AnimatedBuilder(
                   animation: _hop,
                   builder: (context, child) => Transform.translate(
                       offset: Offset(0, _hop.isAnimating ? _dy(_hop.value) : 0),
                       child: child),
-                  child: Icon(widget.icon,
-                      size: 21, color: widget.dashed ? c.muted : c.fg),
+                  child: Icon(widget.icon, size: widget.iconSize, color: c.fg),
                 ),
               ),
               if (widget.active)

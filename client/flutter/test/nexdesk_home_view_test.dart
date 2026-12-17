@@ -48,7 +48,7 @@ final noServer = NxHomeData(
     NxGroup(
         id: 'local',
         name: '本机',
-        role: '还没有添加服务器',
+        role: '',
         devices: [_d('1', '本机', NxStatus.online, self: true)]),
     sample.groups.last,
   ],

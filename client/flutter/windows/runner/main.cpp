@@ -166,7 +166,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Win32Window::Point relative_origin(10, 10);
 
   Win32Window::Point origin(workarea_origin.x + relative_origin.x, workarea_origin.y + relative_origin.y);
-  Win32Window::Size size(800u, 600u);
+  // nexdesk: the device grid needs room; the CM and install windows resize
+  // themselves.
+  Win32Window::Size size(is_cm_page || is_install_page ? 800u : 1100u,
+                         is_cm_page || is_install_page ? 600u : 720u);
 
   // Fit the window to the monitor's work area.
   Win32Desktop::FitToWorkArea(origin, size);
