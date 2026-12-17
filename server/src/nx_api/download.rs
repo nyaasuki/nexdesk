@@ -47,7 +47,7 @@ fn asset_suffix(os: &str) -> Option<&'static str> {
     }
 }
 
-fn release_repo() -> String {
+pub(super) fn release_repo() -> String {
     std::env::var("NX_RELEASE_REPO")
         .ok()
         .filter(|r| r.split('/').count() == 2 && r.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c)))

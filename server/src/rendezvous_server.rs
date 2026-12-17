@@ -61,6 +61,11 @@ type RelayServers = Vec<String>;
 const CHECK_RELAY_TIMEOUT: u64 = 3_000;
 static ALWAYS_USE_RELAY: AtomicBool = AtomicBool::new(false);
 
+/// nexdesk: shown on the server settings page.
+pub fn always_use_relay() -> bool {
+    ALWAYS_USE_RELAY.load(Ordering::SeqCst)
+}
+
 // Store punch hole requests
 use once_cell::sync::Lazy;
 use tokio::sync::Mutex as TokioMutex; // differentiate if needed

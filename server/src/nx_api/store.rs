@@ -236,6 +236,20 @@ pub struct Guest {
     pub expires_at: i64,
 }
 
+/// A live guest with the account that let it in, for the administrator.
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct AdminGuest {
+    pub kind: String,
+    pub note: String,
+    pub device_id: String,
+    pub hostname: String,
+    pub platform: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+    pub owner: String,
+    pub owner_name: String,
+}
+
 /// Why redeeming a link failed.
 #[derive(Debug, PartialEq)]
 pub enum RedeemError {
@@ -1032,6 +1046,44 @@ impl Store {
         Ok(r.rows_affected() > 0)
     }
 
+    /// Every guest on the server that hasn't ended or expired, for the
+    /// administrator.
+    pub async fn all_guests(&self) -> DbResult<Vec<AdminGuest>> {
+        sqlx::query_as(
+            "select a.kind, a.note, g.device_id, g.hostname, g.platform, g.created_at, g.expires_at,
+                    u.username as owner, u.display_name as owner_name
+             from nx_guest g join nx_assist a on a.id = g.assist_id
+             join nx_user u on u.id = g.owner_id
+             where g.ended_at is null and g.expires_at > ?
+             order by g.created_at desc",
+        )
+        .bind(now())
+        .fetch_all(&self.pool)
+        .await
+    }
+
+    /// Ends every live guest session of `device_id` (administrator).
+    pub async fn admin_end_guest(&self, device_id: &str) -> DbResult<bool> {
+        let r = sqlx::query(
+            "update nx_guest set ended_at = ? where device_id = ? and ended_at is null",
+        )
+        .bind(now())
+        .bind(device_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(r.rows_affected() > 0)
+    }
+
+    pub async fn counts(&self) -> DbResult<(i64, i64)> {
+        let users = sqlx::query_scalar("select count(*) from nx_user")
+            .fetch_one(&self.pool)
+            .await?;
+        let devices = sqlx::query_scalar("select count(*) from nx_device")
+            .fetch_one(&self.pool)
+            .await?;
+        Ok((users, devices))
+    }
+
     /// Guests the owner can connect to now.
     pub async fn guests_for(&self, owner_id: i64) -> DbResult<Vec<Guest>> {
         sqlx::query_as(
@@ -1218,8 +1270,13 @@ mod tests {
             assert_eq!(s.guests_for(me).await.unwrap().len(), 1);
             assert!(s.guests_for(other).await.unwrap().is_empty());
             // The guest ends it: nobody may connect any more.
+            let all = s.all_guests().await.unwrap();
+            assert_eq!(all.len(), 1);
+            assert_eq!(all[0].owner, "me");
             assert!(s.end_guest(b"t1").await.unwrap());
             assert!(!s.end_guest(b"t1").await.unwrap());
+            assert!(s.all_guests().await.unwrap().is_empty());
+            assert!(!s.admin_end_guest("123").await.unwrap());
             assert_eq!(s.guest_gate("123").await.unwrap(), Some(None));
             assert!(s.guests_for(me).await.unwrap().is_empty());
         });

@@ -8,8 +8,9 @@ import 'package:flutter/services.dart';
 import '../api_errors.dart';
 import '../theme.dart';
 import 'home_strings.dart';
+import 'home_view.dart' show nxPlatformIcon, NxPlatform;
 
-enum _Tab { users, invites, devices, log }
+enum _Tab { users, invites, devices, guests, log, server }
 
 class NxAdminPage extends StatefulWidget {
   final bool zh;
@@ -49,6 +50,8 @@ class _NxAdminPageState extends State<NxAdminPage> {
   List<Map<String, dynamic>> _invites = [];
   List<Map<String, dynamic>> _devices = [];
   List<Map<String, dynamic>> _log = [];
+  List<Map<String, dynamic>> _guests = [];
+  Map<String, dynamic>? _server;
 
   String t(String key, [List<Object> args = const []]) =>
       nxHomeT(widget.zh, key, args);
@@ -73,7 +76,9 @@ class _NxAdminPageState extends State<NxAdminPage> {
       final users = _list(await widget.call('GET', '/users'), 'users');
       List<Map<String, dynamic>> invites = _invites,
           devices = _devices,
-          log = _log;
+          log = _log,
+          guests = _guests;
+      var server = _server;
       switch (_tab) {
         case _Tab.users:
           break;
@@ -84,6 +89,10 @@ class _NxAdminPageState extends State<NxAdminPage> {
           devices = _list(body, 'devices');
         case _Tab.log:
           log = _list(await widget.call('GET', '/login-log'), 'entries');
+        case _Tab.guests:
+          guests = _list(await widget.call('GET', '/guests'), 'guests');
+        case _Tab.server:
+          server = await widget.call('GET', '/server');
       }
       if (!mounted) return;
       setState(() {
@@ -91,6 +100,8 @@ class _NxAdminPageState extends State<NxAdminPage> {
         _invites = invites;
         _devices = devices;
         _log = log;
+        _guests = guests;
+        _server = server;
         _loading = false;
       });
     } on NxSignedOut {
@@ -217,6 +228,8 @@ class _NxAdminPageState extends State<NxAdminPage> {
         _Tab.invites => _invites.isEmpty,
         _Tab.devices => _devices.isEmpty,
         _Tab.log => _log.isEmpty,
+        _Tab.guests => _guests.isEmpty,
+        _Tab.server => _server == null,
       };
 
   Widget _tabs(BuildContext context) {
@@ -225,7 +238,9 @@ class _NxAdminPageState extends State<NxAdminPage> {
       (_Tab.users, t('admin.tab.users'), _users.length),
       (_Tab.invites, t('admin.tab.invites'), _invites.length),
       (_Tab.devices, t('admin.tab.devices'), _devices.length),
+      (_Tab.guests, t('admin.tab.guests'), _guests.length),
       (_Tab.log, t('admin.tab.log'), 0),
+      (_Tab.server, t('admin.tab.server'), 0),
     ];
     return Container(
       decoration:
@@ -285,7 +300,9 @@ class _NxAdminPageState extends State<NxAdminPage> {
       _Tab.users => t('admin.users.note'),
       _Tab.invites => t('admin.invites.note'),
       _Tab.devices => t('admin.devices.note'),
+      _Tab.guests => t('admin.guests.note'),
       _Tab.log => '',
+      _Tab.server => t('admin.server.note'),
     };
     return Row(
       children: [
@@ -309,6 +326,8 @@ class _NxAdminPageState extends State<NxAdminPage> {
           _logHeader(context),
           ..._log.map((e) => _logRow(context, e)),
         ],
+      _Tab.guests => _guests.map((g) => _guestRow(context, g)).toList(),
+      _Tab.server => _serverRows(context),
     };
     if (_isEmpty) {
       return Padding(
@@ -595,6 +614,146 @@ class _NxAdminPageState extends State<NxAdminPage> {
                   _act(() => widget.call('DELETE', '/invites/${i['id']}')))
           : null,
     );
+  }
+
+  // ------------------------------------------------------------- guests
+
+  Widget _guestRow(BuildContext context, Map<String, dynamic> g) {
+    final c = NxColors.of(context);
+    final id = '${g['id']}';
+    final host = '${g['hostname'] ?? ''}';
+    final owner = '${g['owner_name'] ?? ''}'.isNotEmpty
+        ? '${g['owner_name']}'
+        : '${g['owner']}';
+    final note = '${g['note'] ?? ''}';
+    final online = g['status'] == 'online';
+    final expires = g['expires_at'] is int ? g['expires_at'] as int : 0;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final how = switch ('${g['kind']}') {
+      'help' => t('admin.guests.help', [owner]),
+      'control' => t('admin.guests.control', [owner]),
+      _ => t('admin.guests.once', [owner]),
+    };
+    final platform = switch ('${g['platform']}') {
+      'windows' => NxPlatform.windows,
+      'macos' => NxPlatform.macos,
+      'linux' => NxPlatform.linux,
+      _ => NxPlatform.unknown,
+    };
+    return _row(
+      context,
+      lead: Stack(clipBehavior: Clip.none, children: [
+        _icon(context, nxPlatformIcon(platform)),
+        Positioned(
+          right: -2,
+          bottom: -2,
+          child: Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: online ? const Color(0xFF22C55E) : c.muted,
+              border: Border.all(color: c.bg, width: 2),
+            ),
+          ),
+        ),
+      ]),
+      title: host.isNotEmpty ? '$host  ·  $id' : id,
+      badge: online ? t('admin.guests.online') : t('admin.guests.offline'),
+      badgeStrong: online,
+      sub: [
+        how,
+        if (note.isNotEmpty) note,
+        t('admin.guests.left', [_left(expires - now)]),
+      ].join(' · '),
+      trailing: NxButton(
+          label: t('admin.guests.end'),
+          kind: NxButtonKind.outline,
+          height: 30,
+          onPressed: () async {
+            final ok = await _confirm(
+                t('admin.guests.end.title'),
+                t('admin.guests.end.body', [host.isNotEmpty ? host : id]),
+                t('admin.guests.end'));
+            if (ok) {
+              await _act(() =>
+                  widget.call('DELETE', '/guests/${Uri.encodeComponent(id)}'));
+            }
+          }),
+    );
+  }
+
+  // ------------------------------------------------------------- server
+
+  List<Widget> _serverRows(BuildContext context) {
+    final s = _server ?? const {};
+    final key = '${s['key'] ?? ''}';
+    String yes(dynamic v) =>
+        v == true ? t('admin.server.on') : t('admin.server.off');
+    final rows = <(String, String, bool, Widget?)>[
+      (t('admin.server.address'), '${s['url'] ?? widget.host}', true, null),
+      (t('admin.server.version'), '${s['version'] ?? ''}', true, null),
+      (
+        t('admin.server.registration'),
+        t('admin.server.inviteOnly'),
+        false,
+        null
+      ),
+      (
+        t('admin.server.counts'),
+        t('admin.server.countsValue',
+            ['${s['users'] ?? 0}', '${s['devices'] ?? 0}']),
+        false,
+        null
+      ),
+      (
+        t('admin.server.relay'),
+        s['always_relay'] == true
+            ? t('admin.server.relay.always')
+            : t('admin.server.relay.auto'),
+        false,
+        null
+      ),
+      (t('admin.server.anonymous'), yes(s['allow_anonymous']), false, null),
+      (
+        t('admin.server.downloads'),
+        'github.com/${s['release_repo'] ?? ''}',
+        true,
+        null
+      ),
+      (
+        t('admin.server.key'),
+        key,
+        true,
+        NxButton(
+            label: t('admin.server.copy'),
+            kind: NxButtonKind.outline,
+            height: 30,
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: key));
+              widget.toast(t('admin.server.copied'));
+            }),
+      ),
+    ];
+    final c = NxColors.of(context);
+    return [
+      for (final (label, value, mono, trailing) in rows)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(children: [
+            SizedBox(
+              width: 140,
+              child:
+                  Text(label, style: nxText(context, size: 13, color: c.muted)),
+            ),
+            Expanded(
+              child: SelectableText(value,
+                  maxLines: 1, style: nxText(context, size: 13, mono: mono)),
+            ),
+            if (trailing != null) trailing,
+          ]),
+        ),
+    ];
   }
 
   Future<void> _addInvite() async {
