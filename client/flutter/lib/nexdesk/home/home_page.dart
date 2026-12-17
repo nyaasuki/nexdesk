@@ -18,6 +18,7 @@ import '../assist/assist_link.dart';
 import '../assist/assist_service.dart';
 import '../assist/assist_strings.dart';
 import '../assist/assist_views.dart';
+import '../menu.dart';
 import '../onboarding_page.dart';
 import '../server_api.dart';
 import '../strings.dart';
@@ -511,17 +512,19 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   Future<void> _more(NxDevice d, Offset at) async {
     final onServer = _serverDevices.any((x) => '${x['id']}' == d.id);
     final isRecent = gFFI.recentPeersModel.peers.any((p) => p.id == d.id);
-    final choice = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
+    final choice = await nxShowMenu<String>(
+      context,
+      anchor: at,
       items: [
         if (onServer)
-          PopupMenuItem(value: 'rename', child: Text(t('more.rename'))),
-        PopupMenuItem(value: 'copy', child: Text(t('more.copyId'))),
-        if (onServer && !d.isSelf)
-          PopupMenuItem(value: 'remove', child: Text(t('more.remove'))),
+          NxMenuItem('rename', t('more.rename'), icon: Icons.edit_outlined),
+        NxMenuItem('copy', t('more.copyId'), icon: Icons.copy_rounded),
         if (isRecent)
-          PopupMenuItem(value: 'recent', child: Text(t('more.removeRecent'))),
+          NxMenuItem('recent', t('more.removeRecent'),
+              icon: Icons.history_rounded),
+        if (onServer && !d.isSelf)
+          NxMenuItem('remove', t('more.remove'),
+              icon: Icons.delete_outline_rounded, danger: true),
       ],
     );
     if (!mounted || choice == null) return;
@@ -671,24 +674,16 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _addMenu(Offset at) async {
-    final choice = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(at.dx - 140, at.dy - 130, at.dx, at.dy),
+    final choice = await nxShowMenu<String>(
+      context,
+      anchor: at.translate(0, -8),
+      above: true,
+      width: 280,
       items: [
-        PopupMenuItem(
-            value: 'server',
-            height: 56,
-            child: NxMenuRow(
-                icon: Icons.dns_outlined,
-                title: ta('add.server'),
-                note: ta('add.server.note'))),
-        PopupMenuItem(
-            value: 'help',
-            height: 56,
-            child: NxMenuRow(
-                icon: Icons.pan_tool_outlined,
-                title: ta('help.add.menu'),
-                note: ta('help.add.menu.note'))),
+        NxMenuItem('server', ta('add.server'),
+            icon: Icons.dns_outlined, note: ta('add.server.note')),
+        NxMenuItem('help', ta('help.add.menu'),
+            icon: Icons.pan_tool_outlined, note: ta('help.add.menu.note')),
       ],
     );
     if (!mounted) return;
@@ -752,19 +747,16 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
 
   Future<void> _account(Offset at) async {
     final signedIn = gFFI.userModel.isLogin && !_signedOut;
-    final choice = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
+    final choice = await nxShowMenu<String>(
+      context,
+      anchor: at,
       items: [
+        if (signedIn) NxMenuItem.label(gFFI.userModel.displayNameOrUserName),
         if (signedIn)
-          PopupMenuItem(
-              enabled: false,
-              child: Text(gFFI.userModel.displayNameOrUserName)),
-        if (signedIn)
-          PopupMenuItem(value: 'nick', child: Text(t('account.nickname'))),
-        PopupMenuItem(
-            value: signedIn ? 'out' : 'in',
-            child: Text(t(signedIn ? 'account.signout' : 'account.signin'))),
+          NxMenuItem('nick', t('account.nickname'), icon: Icons.badge_outlined),
+        NxMenuItem(signedIn ? 'out' : 'in',
+            t(signedIn ? 'account.signout' : 'account.signin'),
+            icon: signedIn ? Icons.logout_rounded : Icons.login_rounded),
       ],
     );
     if (choice == 'nick') {

@@ -1035,15 +1035,28 @@ class _NxDeviceCardState extends State<NxDeviceCard> {
           decoration: BoxDecoration(
             color: c.card,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _hover ? c.muted : c.border),
-            boxShadow: c.dark
-                ? null
-                : const [
-                    BoxShadow(
-                        color: Color(0x0D09090B),
-                        blurRadius: 2,
-                        offset: Offset(0, 1))
-                  ],
+            boxShadow: [
+              _hover
+                  ? BoxShadow(
+                      color: Color(c.dark ? 0x24FFFFFF : 0x2209090B),
+                      blurRadius: 20,
+                      spreadRadius: 1)
+                  : BoxShadow(
+                      color: Color(c.dark ? 0x00FFFFFF : 0x0D09090B),
+                      blurRadius: 2,
+                      offset: const Offset(0, 1)),
+            ],
+          ),
+          // The border sits above the picture so the clipped thumbnail
+          // can't hide its top edge.
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+                color: _hover
+                    ? (c.dark
+                        ? const Color(0xFF52525B)
+                        : const Color(0xFFD4D4D8))
+                    : c.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
