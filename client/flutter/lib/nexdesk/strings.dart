@@ -157,6 +157,41 @@ const Map<String, (String, String)> _strings = {
   ),
   'Forbidden': ('没有权限', 'Not allowed'),
   'Not found': ('找不到', 'Not found'),
+  // common
+  'common.ok': ('好', 'OK'),
+  'common.close': ('关闭', 'Close'),
+  'common.cancel': ('取消', 'Cancel'),
+  // session (controller side)
+  'session.connecting': ('正在连接 {}', 'Connecting to {}'),
+  'session.step.find': ('找到设备', 'Find the device'),
+  'session.step.secure': ('建立加密连接', 'Set up an encrypted connection'),
+  'session.step.accept': ('等对方点允许', 'Wait for them to allow'),
+  'session.waited': ('已等 {} 秒', '{} s'),
+  'session.password.title': ('输入 {} 的密码', 'Password for {}'),
+  'session.password.text': (
+    '设置里的固定密码或一次性密码都行。',
+    'Its fixed password or one-time password.'
+  ),
+  'session.password': ('密码', 'Password'),
+  'session.password.wrong': ('密码不对', 'Wrong password'),
+  'session.remember': ('记住这台设备的密码', 'Remember password for this device'),
+  'session.connect': ('连接', 'Connect'),
+  'session.loggingIn': ('正在登录…', 'Signing in…'),
+  'session.denied.title': ('{} 没有允许', '{} didn\'t allow it'),
+  'session.denied.text': (
+    '对方点了“拒绝”，或者没有回应。',
+    'They declined, or didn\'t answer.'
+  ),
+  'session.askAgain': ('再问一次', 'Ask again'),
+  'session.offline.title': ('连不上 {}', 'Can\'t reach {}'),
+  'session.offline.text': ('它现在离线。', 'It\'s offline.'),
+  'session.closed.title': ('连接已断开', 'Disconnected'),
+  'session.closed.text': (
+    '{} 那边结束了控制。用了 {} 分钟。',
+    '{} ended the session after {} min.'
+  ),
+  'session.closed.text0': ('{} 那边结束了控制。', '{} ended the session.'),
+  'session.reconnect': ('重新连接', 'Reconnect'),
 };
 
 /// Server errors come in English; show them translated when we know them.

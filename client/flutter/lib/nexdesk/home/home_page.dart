@@ -21,6 +21,7 @@ import '../assist/assist_views.dart';
 import '../menu.dart';
 import '../onboarding_page.dart';
 import '../server_api.dart';
+import '../session/session_ui.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'admin_page.dart';
@@ -500,9 +501,12 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
     return k == null || k.isEmpty ? null : k;
   }
 
-  void _connect(NxDevice d, {bool files = false}) =>
-      connect(context, _target(d),
-          isFileTransfer: files, password: _keyFor(d.id));
+  Future<void> _connect(NxDevice d, {bool files = false}) async {
+    await nxRememberPeer(_target(d), d.name, d.os);
+    if (!mounted) return;
+    connect(context, _target(d),
+        isFileTransfer: files, password: _keyFor(d.id));
+  }
 
   void _openAdd([String address = '']) => setState(() {
         _adding = true;
