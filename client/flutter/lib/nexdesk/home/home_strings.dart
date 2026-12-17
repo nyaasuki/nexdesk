@@ -123,6 +123,47 @@ const Map<String, (String, String)> _texts = {
   'admin.tab.invites': ('注册邀请', 'Invites'),
   'admin.tab.devices': ('设备', 'Devices'),
   'admin.tab.log': ('登录记录', 'Sign-ins'),
+  'admin.tab.guests': ('在线访客', 'Guests'),
+  'admin.tab.server': ('服务器设置', 'Server'),
+  'admin.guests.note': (
+    '通过协助码或求助入口连进来、还没结束的电脑。',
+    'Computers that joined with a help code or help link and haven’t ended.'
+  ),
+  'admin.guests.once': ('{0} 的协助码', '{0}’s help code'),
+  'admin.guests.help': ('{0} 的求助入口', '{0}’s help link'),
+  'admin.guests.control': ('能控制 {0} 的电脑', 'Can control {0}’s computer'),
+  'admin.guests.left': ('还剩 {0}', '{0} left'),
+  'admin.guests.online': ('在线', 'Online'),
+  'admin.guests.offline': ('离线', 'Offline'),
+  'admin.guests.end': ('结束', 'End'),
+  'admin.guests.end.title': ('结束这个访客？', 'End this guest?'),
+  'admin.guests.end.body': (
+    '“{0}”之后不能再连接，正在进行的连接不受影响。',
+    '“{0}” can’t connect again. A session in progress isn’t cut off.'
+  ),
+  'admin.server.note': (
+    '这些在服务器的环境变量里改，改完重启服务器。',
+    'Change these in the server’s environment, then restart it.'
+  ),
+  'admin.server.address': ('地址', 'Address'),
+  'admin.server.version': ('版本', 'Version'),
+  'admin.server.registration': ('注册', 'Sign-up'),
+  'admin.server.inviteOnly': ('只能用注册邀请', 'Invite only'),
+  'admin.server.counts': ('账号和设备', 'Accounts and devices'),
+  'admin.server.countsValue': ('{0} 个账号，{1} 台设备', '{0} accounts, {1} devices'),
+  'admin.server.relay': ('连接方式', 'Connections'),
+  'admin.server.relay.always': (
+    '总是中转（同一局域网直连）',
+    'Always relayed (direct on the same network)'
+  ),
+  'admin.server.relay.auto': ('能直连就直连', 'Direct when possible'),
+  'admin.server.anonymous': ('不登录也能发起连接', 'Connect without signing in'),
+  'admin.server.on': ('允许', 'Allowed'),
+  'admin.server.off': ('不允许', 'Not allowed'),
+  'admin.server.downloads': ('安装包来源', 'Downloads from'),
+  'admin.server.key': ('公钥', 'Public key'),
+  'admin.server.copy': ('复制', 'Copy'),
+  'admin.server.copied': ('已复制', 'Copied'),
   'admin.loadFailed': ('读取失败：{0}', 'Could not load: {0}'),
   'admin.empty': ('还没有内容', 'Nothing here yet'),
   'admin.users.add': ('创建账号', 'New account'),

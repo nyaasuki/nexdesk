@@ -24,6 +24,9 @@ import '../../consts.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import '../../common.dart';
 import '../../nexdesk/session/accent.dart';
+import '../../nexdesk/session/file_transfer_ui.dart';
+import '../../nexdesk/session/session_ui.dart' show nxPeerName;
+import '../../nexdesk/strings.dart' show nxIsChinese;
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../widgets/popup_menu.dart';
@@ -168,23 +171,77 @@ class _FileManagerPageState extends State<FileManagerPage>
       OverlayEntry(builder: (_) {
         return willPopScope(Scaffold(
           backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          body: Row(
-            children: [
-              if (!isWeb)
-                Flexible(
-                    flex: 3,
-                    child: dropArea(FileManagerView(
-                        model.localController, _ffi, _mouseFocusScope))),
-              Flexible(
-                  flex: 3,
-                  child: dropArea(FileManagerView(
-                      model.remoteController, _ffi, _mouseFocusScope))),
-              Flexible(flex: 2, child: statusList())
-            ],
-          ),
+          // nexdesk: header, the two lists with arrows between them, and
+          // the transfers along the bottom (upstream: lists + status column).
+          body: Column(children: [
+            if (!isWeb)
+              NxFilesHeader(
+                  zh: nxIsChinese(),
+                  name: nxPeerName(widget.id),
+                  onOpenRemote: () => connect(context, widget.id)),
+            Expanded(
+              child: Row(
+                children: [
+                  if (!isWeb)
+                    Flexible(
+                        flex: 3,
+                        child: dropArea(FileManagerView(
+                            model.localController, _ffi, _mouseFocusScope))),
+                  if (!isWeb)
+                    Obx(() => NxTransferArrows(
+                          zh: nxIsChinese(),
+                          canSend: SelectedItems.valid(
+                              model.localController.selectedItems.items),
+                          canFetch: SelectedItems.valid(
+                              model.remoteController.selectedItems.items),
+                          onSend: () => _nxSend(model.localController),
+                          onFetch: () => _nxSend(model.remoteController),
+                        )),
+                  Flexible(
+                      flex: 3,
+                      child: dropArea(FileManagerView(
+                          model.remoteController, _ffi, _mouseFocusScope))),
+                ],
+              ),
+            ),
+            Obx(() => NxTransferPanel(
+                  zh: nxIsChinese(),
+                  jobs: jobController.jobTable.map(_nxTransfer).toList(),
+                  onRemove: (index, job) {
+                    jobController.jobTable.removeAt(index);
+                    jobController.cancelJob(job.id);
+                  },
+                  onResume: (job) => jobController.resumeJob(job.id),
+                )),
+          ]),
         ));
       })
     ]);
+  }
+
+  static NxTransfer _nxTransfer(JobProgress j) => NxTransfer(
+        id: j.id,
+        name: j.jobName,
+        fetch: j.isRemoteToLocal,
+        delete: j.type == JobType.deleteDir || j.type == JobType.deleteFile,
+        state: switch (j.state) {
+          JobState.inProgress => NxTransferState.running,
+          JobState.paused => NxTransferState.paused,
+          JobState.done => NxTransferState.done,
+          JobState.error => NxTransferState.error,
+          _ => NxTransferState.other,
+        },
+        total: j.totalSize,
+        done: j.finishedSize,
+        speed: j.recvJobRes ? j.speed : 0,
+        status: j.getStatus(),
+      );
+
+  void _nxSend(FileController controller) {
+    final items = controller.selectedItems;
+    if (!SelectedItems.valid(items.items)) return;
+    controller.sendFiles(items, controller.getOtherSideDirectoryData());
+    items.clear();
   }
 
   Widget dropArea(FileManagerView fileView) {
@@ -935,6 +992,8 @@ class _FileManagerViewState extends State<FileManagerView> {
                         ),
                       ).marginOnly(left: 8),
                     )).marginOnly(left: 16),
+              // nexdesk: on desktop the arrows between the lists do this.
+              if (isWeb)
               Obx(() => ElevatedButton.icon(
                     style: ButtonStyle(
                       padding: MaterialStateProperty.all<EdgeInsetsGeometry>(

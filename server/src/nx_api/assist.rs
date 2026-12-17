@@ -107,7 +107,7 @@ pub enum Gate {
     SignIn,
 }
 
-fn allow_anonymous() -> bool {
+pub(super) fn allow_anonymous() -> bool {
     matches!(
         std::env::var("NX_ALLOW_ANONYMOUS")
             .unwrap_or_default()

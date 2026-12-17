@@ -153,4 +153,66 @@ void main() {
     // The signed-in admin cannot change their own account from this list.
     expect(find.byIcon(Icons.more_horiz), findsOneWidget);
   });
+
+  testWidgets('admin guests and server tabs', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final calls = <String>[];
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: NxAdminPage(
+          zh: true,
+          host: 'home.example.com',
+          myName: 'dao',
+          onSignedOut: () {},
+          toast: (_) {},
+          call: (method, path, [body]) async {
+            calls.add('$method $path');
+            return switch (path) {
+              '/guests' => {
+                  'guests': [
+                    {
+                      'id': '123456789',
+                      'kind': 'once',
+                      'hostname': 'MOM-PC',
+                      'platform': 'windows',
+                      'expires_at': now + 3600,
+                      'owner': 'dao',
+                      'owner_name': '岛风',
+                      'status': 'online',
+                    }
+                  ]
+                },
+              '/server' => {
+                  'version': '1.1.16',
+                  'url': 'https://home.example.com',
+                  'key': 'KEY123',
+                  'users': 4,
+                  'devices': 9,
+                  'always_relay': true,
+                  'allow_anonymous': false,
+                  'release_repo': 'nyaasuki/nexdesk',
+                },
+              _ => {'users': []},
+            };
+          },
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.tap(find.text('在线访客'));
+    await tester.pump();
+    await tester.pump();
+    expect(calls, contains('GET /guests'));
+    expect(find.textContaining('MOM-PC'), findsOneWidget);
+    expect(find.text('岛风 的协助码 · 还剩 1 小时'), findsOneWidget);
+    await tester.tap(find.text('服务器设置'));
+    await tester.pump();
+    await tester.pump();
+    expect(calls, contains('GET /server'));
+    expect(find.text('4 个账号，9 台设备'), findsOneWidget);
+    expect(find.text('KEY123'), findsOneWidget);
+  });
 }

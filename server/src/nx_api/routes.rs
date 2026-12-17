@@ -70,6 +70,9 @@ pub fn router(app: AppRef) -> Router {
         .route("/api/nx/admin/devices", get(admin_devices))
         .route("/api/nx/admin/devices/:id/access", put(admin_set_access))
         .route("/api/nx/admin/login-log", get(admin_login_log))
+        .route("/api/nx/admin/guests", get(admin_guests))
+        .route("/api/nx/admin/guests/:id", delete(admin_end_guest))
+        .route("/api/nx/admin/server", get(admin_server))
         .route(
             "/api/nx/assist",
             get(super::assist::list).post(super::assist::create),
@@ -1042,6 +1045,59 @@ async fn admin_set_access(
     }
     app.store.set_device_access(&id, &req.user_ids).await?;
     Ok(Json(json!({})))
+}
+
+async fn admin_guests(Extension(app): Extension<AppRef>, _a: Admin) -> ApiResult<Json<Value>> {
+    let mut out = Vec::new();
+    for g in app.store.all_guests().await? {
+        let online = is_registered(&app, &g.device_id).await;
+        out.push(json!({
+            "id": g.device_id,
+            "kind": g.kind,
+            "note": g.note,
+            "hostname": g.hostname,
+            "platform": g.platform,
+            "since": g.created_at,
+            "expires_at": g.expires_at,
+            "owner": g.owner,
+            "owner_name": g.owner_name,
+            "status": if online { "online" } else { "offline" },
+        }));
+    }
+    Ok(Json(json!({ "guests": out, "server_time": now() })))
+}
+
+async fn admin_end_guest(
+    Extension(app): Extension<AppRef>,
+    _a: Admin,
+    Path(id): Path<String>,
+) -> ApiResult<StatusCode> {
+    if app.store.admin_end_guest(&id).await? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(ApiError::not_found())
+    }
+}
+
+/// Read-only: these come from the server's environment.
+async fn admin_server(
+    Extension(app): Extension<AppRef>,
+    _a: Admin,
+    base: super::assist::PublicBase,
+) -> ApiResult<Json<Value>> {
+    let (users, devices) = app.store.counts().await?;
+    Ok(Json(json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "url": base.url,
+        "host": base.host,
+        "key": app.key,
+        "registration": "invite",
+        "allow_anonymous": super::assist::allow_anonymous(),
+        "always_relay": crate::always_use_relay(),
+        "release_repo": super::download::release_repo(),
+        "users": users,
+        "devices": devices,
+    })))
 }
 
 async fn admin_login_log(Extension(app): Extension<AppRef>, _a: Admin) -> ApiResult<Json<Value>> {

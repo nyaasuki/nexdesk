@@ -193,6 +193,22 @@ const Map<String, (String, String)> _strings = {
   'session.closed.text0': ('{} 那边结束了控制。', '{} ended the session.'),
   'session.reconnect': ('重新连接', 'Reconnect'),
   'session.disconnect': ('断开', 'Disconnect'),
+  'toolbar.monitors': ('显示器', 'Displays'),
+  'toolbar.display': ('画面', 'Display'),
+  'toolbar.input': ('键盘和鼠标', 'Keyboard and mouse'),
+  'toolbar.actions': ('操作', 'Actions'),
+  'toolbar.files': ('传文件', 'Files'),
+  'toolbar.chat': ('聊天', 'Chat'),
+  'toolbar.more': ('更多', 'More'),
+  'toolbar.fullscreen': ('全屏', 'Full screen'),
+  'toolbar.exitFullscreen': ('退出全屏', 'Exit full screen'),
+  'toolbar.minimize': ('最小化', 'Minimize'),
+  'toolbar.record': ('录屏', 'Record'),
+  'toolbar.stopRecord': ('停止录屏', 'Stop recording'),
+  'toolbar.autoHide': ('工具栏自动隐藏', 'Auto-hide toolbar'),
+  'files.hours': ('{} 小时', '{} h'),
+  'files.minutes': ('{} 分钟', '{} min'),
+  'files.seconds': ('{} 秒', '{} s'),
 };
 
 /// Server errors come in English; show them translated when we know them.
