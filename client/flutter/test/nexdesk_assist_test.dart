@@ -180,4 +180,69 @@ void main() {
     expect(find.text('向 岛风 求助'), findsOneWidget);
     expect(find.text('添加'), findsOneWidget);
   });
+
+  group('help codes', () {
+    const link = NxAssistLink(
+        server: 'desk.example.com:21116',
+        api: 'https://desk.example.com',
+        key: 'Zm9vYmFy+/=',
+        code: 'ABCD-EFGH');
+
+    test('server code round trip, found inside a message', () {
+      final text = const NxAssistCode.server(link).encode();
+      expect(text, startsWith('nx1-'));
+      expect(text.contains('='), isFalse);
+      final back = NxAssistCode.find('点这个链接：https://x/a/1\n协助码：$text')!;
+      expect(back.isLan, isFalse);
+      expect(back.link!.server, 'desk.example.com:21116');
+      expect(back.link!.api, 'https://desk.example.com');
+      expect(back.link!.key, 'Zm9vYmFy+/=');
+      expect(back.link!.code, 'ABCD-EFGH');
+    });
+
+    test('lan code round trip and best address', () {
+      final text =
+          const NxAssistCode.lan(['10.0.0.249', '192.168.56.1'], 'zxhbry')
+              .encode();
+      final back = NxAssistCode.parse(text)!;
+      expect(back.isLan, isTrue);
+      expect(back.password, 'zxhbry');
+      expect(back.bestIp(['192.168.56.20']), '192.168.56.1');
+      expect(back.bestIp(['172.16.0.2']), '10.0.0.249');
+    });
+
+    test('clipboard check takes only nx1- codes; paste also takes links', () {
+      const url = 'https://desk.example.com/a/ABCD-EFGH';
+      expect(NxAssistCode.find(url), isNull);
+      expect(NxAssistCode.parse(url)!.link!.code, 'ABCD-EFGH');
+      expect(NxAssistCode.parse('123456789'), isNull);
+      expect(NxAssistCode.find('nx1-@@@'), isNull);
+      expect(NxAssistCode.find('nx1-THx8MS4yLjM'), isNull); // L||1.2.3
+    });
+  });
+
+  testWidgets('get help: one big paste button, small copy link',
+      (tester) async {
+    var pasted = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: NxGetHelp(
+                zh: true,
+                lanOnly: true,
+                onPaste: () async => pasted++,
+                onCopy: () async {}))));
+    expect(find.text('粘贴协助码'), findsOneWidget);
+    expect(find.text('复制我的协助码（仅限本地网络）'), findsOneWidget);
+    await tester.tap(find.text('粘贴协助码'));
+    await tester.pump();
+    expect(pasted, 1);
+  });
+
+  test('share text carries the link and the code', () {
+    final text = nxShareText(true, 'once', 'https://h/a/AB12', 'nx1-xyz');
+    expect(text, contains('https://h/a/AB12'));
+    expect(text, contains('协助码：nx1-xyz'));
+    expect(nxShareText(true, 'once', 'https://h/a/AB12', ''),
+        isNot(contains('协助码')));
+  });
 }

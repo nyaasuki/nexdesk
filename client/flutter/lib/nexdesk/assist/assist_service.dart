@@ -6,10 +6,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 
 import '../server_api.dart';
 import 'assist_link.dart';
+import 'assist_strings.dart';
 
 /// Server options that a session changes and puts back afterwards.
 const _kServerOptions = [
@@ -36,6 +38,9 @@ class NxAssist {
 
   /// A link the app was opened with, waiting for the home page to act on it.
   static final pending = ValueNotifier<NxAssistLink?>(null);
+
+  /// Already confirmed (e.g. on the onboarding page): don't ask again.
+  static NxAssistLink? approved;
 
   /// Help links kept on this computer.
   static final helpEntries = ValueNotifier<List<NxHelpEntry>>(const []);
@@ -166,9 +171,19 @@ class NxAssist {
 
   /// `(kind, helper)` of a link without using it.
   static Future<(String, String)> peek(NxAssistLink link) async {
+    final (kind, helper, _) = await peekWho(link);
+    return (kind, helper);
+  }
+
+  /// Kind, the link owner's display name and their username on the server.
+  static Future<(String, String, String)> peekWho(NxAssistLink link) async {
     final body =
         await nxPublicPost(link.api, '/api/nx/guest/peek', {'code': link.code});
-    return ('${body['kind'] ?? ''}', '${body['helper'] ?? ''}');
+    return (
+      '${body['kind'] ?? ''}',
+      '${body['helper'] ?? ''}',
+      '${body['helper_username'] ?? ''}'
+    );
   }
 
   // ---- help links kept here ----
@@ -231,3 +246,104 @@ Future<(NxMyLink, String)> nxCreateLink(String kind, String note) async {
 }
 
 Future<void> nxRevokeLink(int id) => nxApiCall('DELETE', '/api/nx/assist/$id');
+
+(int, NxAssistCode, String)? _myLastCode;
+
+/// "复制我的协助码": what to put on the clipboard, in the app's language.
+/// Signed in to a server: a one-time "control" link for this computer,
+/// reused while still unused so copying twice doesn't use up links.
+/// Otherwise this computer's LAN addresses and one-time password (local
+/// network only). Returns null when there is nothing to share.
+Future<String?> nxMyAssistText(
+    {required bool signedIn, required bool zh}) async {
+  if (signedIn) {
+    var last = _myLastCode;
+    if (last != null) {
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final id = last.$1;
+      final still = (await nxMyLinks()).any((l) =>
+          l.id == id && l.usedAt == null && (l.expiresAt ?? 0) > now + 60);
+      if (!still) last = null;
+    }
+    if (last == null) {
+      final (made, url) = await nxCreateLink('control', '');
+      final link = nxLinkOnMyServer(url);
+      if (link == null) throw NxApiException('Bad link from server');
+      last = _myLastCode = (made.id, NxAssistCode.server(link), url);
+    }
+    nxSeenCode(last.$2);
+    return nxAssistT(zh, 'share.text.control', [last.$3, last.$2.encode()]);
+  }
+  final ips = await nxLanAddresses();
+  if (ips.isEmpty) return null;
+  final code = NxAssistCode.lan(ips, await bind.mainGetTemporaryPassword());
+  nxSeenCode(code);
+  return nxAssistT(zh, 'get.mytext', [code.encode()]);
+}
+
+/// A link this computer's server just made, with the server's address and
+/// key filled in so the 协助码 needs no extra lookup.
+NxAssistLink? nxLinkOnMyServer(String url) {
+  final l = NxAssistLink.parse(url);
+  if (l == null) return null;
+  final server = bind.mainGetOptionSync(key: 'custom-rendezvous-server');
+  return NxAssistLink(
+      server: server.isEmpty ? l.server : server,
+      api: l.api,
+      key: bind.mainGetOptionSync(key: 'key'),
+      code: l.code);
+}
+
+/// The 协助码 for a link of mine, remembered so the clipboard check
+/// doesn't offer my own code back to me.
+String nxCodeForMyLink(String url) {
+  final l = nxLinkOnMyServer(url);
+  if (l == null) return '';
+  final code = NxAssistCode.server(l);
+  nxSeenCode(code);
+  return code.encode();
+}
+
+final _seenCodes = <String>{};
+
+/// Offered once, or made here: the clipboard check skips it from now on.
+void nxSeenCode(NxAssistCode c) => _seenCodes.add(c.encode());
+
+/// An `nx1-` 协助码 on the clipboard. With [fresh], only one not offered
+/// or made here before.
+Future<NxAssistCode?> nxClipboardCode({bool fresh = false}) async {
+  final data = await Clipboard.getData(Clipboard.kTextPlain);
+  final c = NxAssistCode.find(data?.text ?? '');
+  if (c == null || (fresh && _seenCodes.contains(c.encode()))) return null;
+  return c;
+}
+
+/// What the confirm asks, and the small line under it. Throws
+/// [NxApiException] when the server says the link is no good.
+Future<(String, String)> nxCodeQuestion(
+    NxAssistCode c, bool zh, List<String> myIps) async {
+  if (c.isLan) {
+    return (nxAssistT(zh, 'ask.lan', [c.bestIp(myIps)]), '');
+  }
+  final l = c.link!;
+  final host = Uri.parse(l.api).host;
+  try {
+    final (kind, helper, user) =
+        await NxAssist.peekWho(l).timeout(const Duration(seconds: 6));
+    if (helper.isNotEmpty) {
+      final key = switch (kind) {
+        'control' => 'ask.control',
+        'help' => 'ask.help',
+        _ => 'ask.once',
+      };
+      // The username can't be faked on that server; the display name can.
+      final who = user.isNotEmpty && user != helper ? '@$user · ' : '';
+      return (nxAssistT(zh, key, [helper]), '$who$host');
+    }
+  } on NxApiException {
+    rethrow;
+  } catch (_) {
+    // Server slow or unreachable: still ask, by address.
+  }
+  return (nxAssistT(zh, 'ask.host', [host]), '');
+}

@@ -215,3 +215,91 @@ class NxMyLink {
         usedAt: j['used_at'] is int ? j['used_at'] as int : null,
       );
 }
+
+/// A 协助码: one string that carries everything the other person needs.
+/// `nx1-` + base64url (no padding) of
+/// - `S|<server>|<api>|<key>|<link code>`: a link on a nexdesk server, or
+/// - `L|<one-time password>|<ip>,<ip>`: this computer on the local network.
+class NxAssistCode {
+  final NxAssistLink? link;
+  final List<String> ips;
+  final String password;
+
+  const NxAssistCode.server(NxAssistLink this.link)
+      : ips = const [],
+        password = '';
+  const NxAssistCode.lan(this.ips, this.password) : link = null;
+
+  bool get isLan => link == null;
+
+  static const prefix = 'nx1-';
+
+  String encode() {
+    final l = link;
+    final body = l != null
+        ? 'S|${l.server}|${l.api}|${l.key}|${l.code}'
+        : 'L|$password|${ips.join(',')}';
+    return prefix + base64Url.encode(utf8.encode(body)).replaceAll('=', '');
+  }
+
+  /// Only an `nx1-` code, anywhere in [text] (e.g. a whole pasted message).
+  /// What the clipboard check uses, so ordinary links never pop up.
+  static NxAssistCode? find(String text) {
+    final m =
+        RegExp(r'nx1-([A-Za-z0-9_-]+)', caseSensitive: false).firstMatch(text);
+    if (m == null) return null;
+    final String body;
+    try {
+      body = utf8.decode(base64Url.decode(base64Url.normalize(m.group(1)!)));
+    } catch (_) {
+      return null;
+    }
+    final p = body.split('|');
+    if (p[0] == 'S' && p.length == 5) {
+      final l = NxAssistLink.fromJson(
+          {'server': p[1], 'api': p[2], 'key': p[3], 'code': p[4]});
+      if (l == null) return null;
+      return NxAssistCode.server(l.server.isEmpty
+          ? NxAssistLink(
+              server: Uri.parse(l.api).host,
+              api: l.api,
+              key: l.key,
+              code: l.code)
+          : l);
+    }
+    if (p[0] == 'L' && p.length == 3) {
+      final ips = p[2].split(',').where(_Ip.isIPv4).toList();
+      if (ips.isEmpty || p[1].isEmpty) return null;
+      return NxAssistCode.lan(ips, p[1]);
+    }
+    return null;
+  }
+
+  /// What a person pastes or types: an `nx1-` code, or a link
+  /// (`https://host/a/CODE`, `nexdesk://…`).
+  static NxAssistCode? parse(String text) {
+    final code = find(text);
+    if (code != null) return code;
+    final link = NxAssistLink.parse(text.trim());
+    return link == null ? null : NxAssistCode.server(link);
+  }
+
+  /// The address to try first: the one on the same /24 as one of [mine].
+  String bestIp(List<String> mine) {
+    String net(String ip) => ip.substring(0, ip.lastIndexOf('.'));
+    final nets = mine.where(_Ip.isIPv4).map(net).toSet();
+    return ips.firstWhere((ip) => nets.contains(net(ip)),
+        orElse: () => ips.first);
+  }
+}
+
+class _Ip {
+  static bool isIPv4(String s) {
+    final p = s.split('.');
+    return p.length == 4 &&
+        p.every((x) {
+          final n = int.tryParse(x);
+          return n != null && n >= 0 && n <= 255 && '$n' == x;
+        });
+  }
+}

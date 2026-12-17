@@ -150,6 +150,9 @@ class NxHelpOthers extends StatefulWidget {
   final Future<void> Function(int id) revoke;
   final void Function(String text) copy;
 
+  /// The 协助码 for a link's web address (adds this server's key).
+  final String Function(String url)? codeFor;
+
   const NxHelpOthers({
     super.key,
     required this.zh,
@@ -158,6 +161,7 @@ class NxHelpOthers extends StatefulWidget {
     required this.create,
     required this.revoke,
     required this.copy,
+    this.codeFor,
   });
 
   @override
@@ -208,7 +212,11 @@ class _NxHelpOthersState extends State<NxHelpOthers> {
       await showDialog(
           context: context,
           builder: (_) => NxShareDialog(
-              zh: widget.zh, kind: link.kind, url: url, copy: widget.copy));
+              zh: widget.zh,
+              kind: link.kind,
+              url: url,
+              code: widget.codeFor?.call(url) ?? '',
+              copy: widget.copy));
       await _reload();
     } on NxApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -351,8 +359,8 @@ class _NxHelpOthersState extends State<NxHelpOthers> {
                 label: t('others.copy'),
                 kind: NxButtonKind.ghost,
                 height: 30,
-                onPressed: () => widget
-                    .copy(nxAssistT(widget.zh, 'share.text.help', [l.url!]))),
+                onPressed: () => widget.copy(nxShareText(widget.zh, 'help',
+                    l.url!, widget.codeFor?.call(l.url!) ?? ''))),
           if (l.usedAt == null)
             NxButton(
                 label: t('others.revoke'),
@@ -421,12 +429,14 @@ class NxShareDialog extends StatelessWidget {
   final bool zh;
   final String kind;
   final String url;
+  final String code;
   final void Function(String text) copy;
 
   const NxShareDialog(
       {super.key,
       required this.zh,
       required this.kind,
+      this.code = '',
       required this.url,
       required this.copy});
 
@@ -434,10 +444,7 @@ class NxShareDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = NxColors.of(context);
     final help = kind == 'help';
-    final text = nxAssistT(
-        zh,
-        'share.text.${kind == 'control' ? 'control' : help ? 'help' : 'once'}',
-        [url]);
+    final text = nxShareText(zh, kind, url, code);
     return NxDialog(
       title: nxAssistT(zh, help ? 'share.title.help' : 'share.title.once'),
       actions: [
@@ -714,6 +721,125 @@ class NxMenuRow extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// What "复制" puts on the clipboard: one line with the link, one with the
+/// 协助码 (left out when there is none).
+String nxShareText(bool zh, String kind, String url, String code) {
+  final key = kind == 'control'
+      ? 'control'
+      : kind == 'help'
+          ? 'help'
+          : 'once';
+  final text = nxAssistT(zh, 'share.text.$key', [url, code]);
+  return code.isEmpty ? text.split('\n').first : text;
+}
+
+/// "请别人协助我": one big button to paste the helper's code. Copying my
+/// own code is a small link underneath, for the rare case.
+class NxGetHelp extends StatefulWidget {
+  final bool zh;
+
+  /// No signed-in server: my code only works on the local network.
+  final bool lanOnly;
+  final Future<void> Function() onPaste;
+  final Future<void> Function() onCopy;
+
+  const NxGetHelp(
+      {super.key,
+      required this.zh,
+      required this.lanOnly,
+      required this.onPaste,
+      required this.onCopy});
+
+  @override
+  State<NxGetHelp> createState() => _NxGetHelpState();
+}
+
+class _NxGetHelpState extends State<NxGetHelp> {
+  bool _pasting = false;
+  bool _copying = false;
+  bool _hover = false;
+
+  String t(String k) => nxAssistT(widget.zh, k);
+
+  Future<void> _run(Future<void> Function() f, void Function(bool) set) async {
+    setState(() => set(true));
+    try {
+      await f();
+    } finally {
+      if (mounted) setState(() => set(false));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NxColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        NxButton(
+          label: t('get.paste'),
+          icon: Icons.content_paste_rounded,
+          expand: true,
+          height: 52,
+          loading: _pasting,
+          onPressed: () => _run(widget.onPaste, (v) => _pasting = v),
+        ),
+        const SizedBox(height: 14),
+        Center(
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onEnter: (_) => setState(() => _hover = true),
+            onExit: (_) => setState(() => _hover = false),
+            child: GestureDetector(
+              onTap: _copying
+                  ? null
+                  : () => _run(widget.onCopy, (v) => _copying = v),
+              child: Text(t(widget.lanOnly ? 'get.copy.lan' : 'get.copy'),
+                  style: nxText(context,
+                          size: 12.5, color: _hover ? c.fg : c.muted)
+                      .copyWith(
+                          decoration: TextDecoration.underline,
+                          decorationColor: _hover ? c.fg : c.muted)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The one confirm every 协助码 goes through, wherever it came from.
+class NxConfirmCode extends StatelessWidget {
+  final bool zh;
+  final String question;
+
+  /// Shown small under the question, e.g. the server's address.
+  final String detail;
+
+  const NxConfirmCode(
+      {super.key, required this.zh, required this.question, this.detail = ''});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NxColors.of(context);
+    return NxDialog(
+      title: question,
+      actions: [
+        NxButton(
+            label: nxAssistT(zh, 'common.cancel'),
+            kind: NxButtonKind.outline,
+            onPressed: () => Navigator.pop(context, false)),
+        NxButton(
+            label: nxAssistT(zh, 'ask.allow'),
+            onPressed: () => Navigator.pop(context, true)),
+      ],
+      child: Text(detail,
+          style: nxText(context, size: 13, color: c.muted, mono: true)),
     );
   }
 }

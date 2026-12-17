@@ -398,16 +398,18 @@ class NxDialog extends StatelessWidget {
                   style: nxText(context, size: 18, weight: FontWeight.w600)),
               const SizedBox(height: 12),
               child,
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < actions.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    actions[i],
-                  ]
-                ],
-              ),
+              if (actions.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    for (var i = 0; i < actions.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      actions[i],
+                    ]
+                  ],
+                ),
+              ],
             ],
           ),
         ),

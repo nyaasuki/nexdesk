@@ -8,8 +8,8 @@ NxHomeText nxHomeText(bool zh) {
   return NxHomeText(
     title: t('我的设备', 'My devices'),
     summary: (on, off, servers) => zh
-        ? '$on 台在线 · $off 台离线${servers > 1 ? ' · $servers 个分组' : ''}'
-        : '$on online · $off offline${servers > 1 ? ' · $servers groups' : ''}',
+        ? '$on 台在线 · $off 台离线${servers > 1 ? ' · $servers 台服务器' : ''}'
+        : '$on online · $off offline${servers > 1 ? ' · $servers servers' : ''}',
     recent: t('最近连接', 'Recent'),
     searchHint: t('搜索设备或输入 ID 连接', 'Search or enter an ID'),
     serverFilterLabel: t('服务器', 'Server'),
@@ -74,13 +74,10 @@ const Map<String, (String, String)> _texts = {
   'role.primary': ('主服务器', 'Main server'),
   'role.admin': ('管理员', 'Admin'),
   'role.member': ('成员', 'Member'),
-  'role.lan': ('局域网', 'Local network'),
-  'group.lan': ('同一网络中的设备', 'Devices on this network'),
-  'group.lan.note': ('局域网直连，不经过服务器', 'Direct, not through a server'),
-  'group.lan.empty': ('还没有发现同一网络中的设备', 'No devices found on this network yet'),
+  'group.lan': ('附近的设备', 'Nearby devices'),
+  'group.lan.empty': ('还没有发现附近的设备', 'No nearby devices found yet'),
   'group.lan.scan': ('重新查找', 'Search again'),
   'group.local': ('本机', 'This computer'),
-  'group.local.note': ('还没有添加服务器', 'No server added yet'),
   'group.local.empty': (
     '添加服务器并登录后，你的所有设备都会显示在这里',
     'Add a server and sign in to see all your devices here'
@@ -102,6 +99,8 @@ const Map<String, (String, String)> _texts = {
   'account.guest': ('未登录', 'Not signed in'),
   'account.signout': ('退出登录', 'Sign out'),
   'account.signin': ('登录', 'Sign in'),
+  'account.nickname': ('修改昵称', 'Change nickname'),
+  'nickname.hint': ('别人看到的名字', 'The name others see'),
   'more.rename': ('重命名', 'Rename'),
   'more.copyId': ('复制 ID', 'Copy ID'),
   'more.remove': ('从我的设备中移除', 'Remove from my devices'),
@@ -113,19 +112,6 @@ const Map<String, (String, String)> _texts = {
   'common.ok': ('确定', 'OK'),
   'common.cancel': ('取消', 'Cancel'),
   'assist.title': ('远程协助', 'Remote help'),
-  'assist.body': (
-    '把下面的信息发给帮你的人，对方输入后即可连接这台电脑。',
-    'Send this to the person helping you so they can connect to this computer.'
-  ),
-  'assist.id': ('ID', 'ID'),
-  'assist.ip': ('局域网地址', 'LAN address'),
-  'assist.otp': ('一次性密码', 'One-time password'),
-  'assist.otp.note': (
-    '每 {0} 小时自动更换，用过后也可以手动换一个。',
-    'Changes every {0} hours; you can also refresh it now.'
-  ),
-  'assist.refresh': ('换一个', 'New password'),
-  'assist.copy': ('复制全部', 'Copy all'),
   'perm.mac': (
     '还没有授予屏幕录制权限，别人连上来会看不到画面。',
     'Screen recording is not allowed yet, so others will see a blank screen.'
@@ -145,10 +131,10 @@ const Map<String, (String, String)> _texts = {
   ),
   'admin.users.username': ('用户名', 'Username'),
   'admin.users.username.hint': (
-    '2–32 位字母、数字、_ - .',
-    '2–32 letters, digits, _ - .'
+    '2–32 位英文字母、数字、_ - .',
+    '2–32 English letters, digits, _ - .'
   ),
-  'admin.users.display': ('显示名称（可选）', 'Display name (optional)'),
+  'admin.users.display': ('昵称（可选）', 'Nickname (optional)'),
   'admin.users.password': ('初始密码', 'Initial password'),
   'admin.users.password.hint': (
     '至少 8 位，对方登录后可以自己改',

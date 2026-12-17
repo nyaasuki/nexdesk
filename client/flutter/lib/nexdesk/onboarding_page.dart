@@ -7,6 +7,10 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 
+import 'assist/assist_link.dart';
+import 'assist/assist_service.dart';
+import 'assist/assist_strings.dart';
+import 'assist/assist_views.dart';
 import 'server_api.dart';
 import 'strings.dart';
 import 'theme.dart';
@@ -16,7 +20,7 @@ const String kNxOnboarded = 'nx-onboarded';
 bool nxNeedsOnboarding() =>
     bind.mainGetLocalOption(key: kNxOnboarded) != 'Y' && !bind.isIncomingOnly();
 
-enum _Step { choose, server, auth, assist, lan }
+enum _Step { choose, server, auth, assist }
 
 enum _AuthMode { login, setup, register }
 
@@ -38,7 +42,8 @@ class NxOnboardingPage extends StatefulWidget {
   State<NxOnboardingPage> createState() => _NxOnboardingPageState();
 }
 
-class _NxOnboardingPageState extends State<NxOnboardingPage> {
+class _NxOnboardingPageState extends State<NxOnboardingPage>
+    with WidgetsBindingObserver {
   _Step _step = _Step.choose;
   final List<_Step> _history = [];
 
@@ -58,10 +63,6 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
   final _code = TextEditingController();
   String? _authError;
 
-  // lan
-  final _lanPassword = TextEditingController();
-  final _lanPassword2 = TextEditingController();
-  String? _lanError;
   List<String> _lanIps = [];
 
   @override
@@ -74,6 +75,40 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
     nxLanAddresses().then((ips) {
       if (mounted) setState(() => _lanIps = ips);
     });
+    WidgetsBinding.instance.addObserver(this);
+    if (!widget.serverOnly) {
+      NxAssist.pending.addListener(_fromPending);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (NxAssist.pending.value != null) {
+          _fromPending();
+        } else {
+          _checkClipboard();
+        }
+      });
+    }
+  }
+
+  /// Opened from a help link or the downloaded exe: ask here, before the
+  /// home page exists.
+  void _fromPending() {
+    final link = NxAssist.pending.value;
+    final ok = NxAssist.approved;
+    if (link == null || (ok != null && ok.sameAs(link))) return;
+    NxAssist.pending.value = null;
+    _offerCode(NxAssistCode.server(link));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !widget.serverOnly) {
+      _checkClipboard();
+    }
+  }
+
+  /// Opened right after copying a help message: offer it at once.
+  Future<void> _checkClipboard() async {
+    final code = await nxClipboardCode(fresh: true);
+    if (code != null) await _offerCode(code);
   }
 
   @override
@@ -85,11 +120,11 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
       _password2,
       _displayName,
       _code,
-      _lanPassword,
-      _lanPassword2
     ]) {
       c.dispose();
     }
+    WidgetsBinding.instance.removeObserver(this);
+    NxAssist.pending.removeListener(_fromPending);
     super.dispose();
   }
 
@@ -110,7 +145,6 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
         _step = _history.isEmpty ? _Step.choose : _history.removeLast();
         _serverError = null;
         _authError = null;
-        _lanError = null;
       });
 
   Future<void> _finish() async {
@@ -207,30 +241,6 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
     }
   }
 
-  Future<void> _submitLan() async {
-    final p = _lanPassword.text;
-    if (p.length < 6) {
-      setState(() => _lanError = nxT('lan_password_short'));
-      return;
-    }
-    if (p != _lanPassword2.text) {
-      setState(() => _lanError = nxT('auth_password_mismatch'));
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _lanError = null;
-    });
-    final ok = await bind.mainSetPermanentPasswordWithResult(password: p);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (!ok) {
-      setState(() => _lanError = nxT('lan_password_failed'));
-      return;
-    }
-    await _finish();
-  }
-
   // ---------------------------------------------------------------- views
 
   @override
@@ -270,8 +280,6 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
         return _auth(context);
       case _Step.assist:
         return _assist(context);
-      case _Step.lan:
-        return _lan(context);
     }
   }
 
@@ -296,8 +304,7 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
   Widget _choose(BuildContext context) {
     final List<(IconData, String, VoidCallback)> options = [
       (Icons.dns_outlined, 'ob_server', () => _go(_Step.server)),
-      (Icons.support_agent_outlined, 'ob_assist', () => _go(_Step.assist)),
-      (Icons.lan_outlined, 'ob_lan', () => _go(_Step.lan)),
+      (Icons.support_agent_outlined, 'ob_assist', _getHelp),
       (Icons.arrow_forward, 'ob_skip', _finish),
     ];
     return Column(
@@ -305,8 +312,8 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
       children: [
         _header(context, nxT('ob_title'), nxT('ob_subtitle')),
         LayoutBuilder(builder: (context, box) {
-          final twoCols = box.maxWidth > 480;
-          final w = twoCols ? (box.maxWidth - 12) / 2 : box.maxWidth;
+          final cols = box.maxWidth > 560 ? options.length : 1;
+          final w = (box.maxWidth - 12 * (cols - 1)) / cols;
           return Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -486,84 +493,93 @@ class _NxOnboardingPageState extends State<NxOnboardingPage> {
     );
   }
 
+  bool get _signedIn =>
+      bind.mainGetOptionSync(key: 'custom-rendezvous-server').isNotEmpty &&
+      gFFI.userModel.isLogin;
+
+  /// "请别人协助": a code already copied goes straight to the question.
+  Future<void> _getHelp() async {
+    final code = await nxClipboardCode();
+    if (code != null) {
+      await _offerCode(code);
+    } else {
+      _go(_Step.assist);
+    }
+  }
+
+  bool _offering = false;
+
+  /// The same question as on the home page, then hand over and go home.
+  Future<void> _offerCode(NxAssistCode code) async {
+    if (_offering) return;
+    _offering = true;
+    final zh = nxIsChinese();
+    try {
+      nxSeenCode(code);
+      final String question, detail;
+      try {
+        (question, detail) = await nxCodeQuestion(code, zh, _lanIps);
+      } on NxApiException catch (e) {
+        showToast(nxAssistT(zh, 'guest.failed', [e.message]));
+        return;
+      }
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+          context: context,
+          builder: (_) =>
+              NxConfirmCode(zh: zh, question: question, detail: detail));
+      if (ok != true || !mounted) return;
+      if (code.isLan) {
+        connect(context, code.bestIp(_lanIps), password: code.password);
+      } else {
+        // The home page joins the helper's server without asking again.
+        NxAssist.approved = code.link;
+        NxAssist.pending.value = code.link;
+      }
+      await _finish();
+    } finally {
+      _offering = false;
+    }
+  }
+
+  Future<void> _pasteCode() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final code = NxAssistCode.parse(data?.text ?? '');
+    if (code == null) {
+      showToast(nxAssistT(nxIsChinese(), 'get.none'));
+      return;
+    }
+    await _offerCode(code);
+  }
+
+  Future<void> _copyCode() async {
+    final zh = nxIsChinese();
+    try {
+      final text = await nxMyAssistText(signedIn: _signedIn, zh: zh);
+      if (text == null) {
+        showToast(nxAssistT(zh, 'get.noip'));
+        return;
+      }
+      await Clipboard.setData(ClipboardData(text: text));
+      showToast(nxAssistT(zh, 'get.copied'));
+    } catch (e) {
+      showToast('$e');
+    }
+  }
+
   Widget _assist(BuildContext context) {
-    final c = NxColors.of(context);
-    final hasServer =
-        bind.mainGetOptionSync(key: 'custom-rendezvous-server').isNotEmpty;
-    final model = gFFI.serverModel;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _header(context, nxT('assist_title'), nxT('assist_subtitle')),
-        NxCard(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Column(
-            children: [
-              if (hasServer)
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: model.serverId,
-                  builder: (context, v, _) =>
-                      _InfoRow(label: nxT('assist_id'), value: v.text),
-                )
-              else
-                _InfoRow(
-                    label: nxT('assist_lan_ip'),
-                    value: _lanIps.isEmpty ? '–' : _lanIps.join('  ')),
-              Divider(height: 1, color: c.border),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: model.serverPasswd,
-                builder: (context, v, _) =>
-                    _InfoRow(label: nxT('assist_password'), value: v.text),
-              ),
-            ],
-          ),
+        NxGetHelp(
+          zh: nxIsChinese(),
+          lanOnly: !_signedIn,
+          onPaste: _pasteCode,
+          onCopy: _copyCode,
         ),
-        if (!hasServer) ...[
-          _gap(),
-          NxNotice(nxT('assist_no_server')),
-          _gap(12),
-          NxButton(
-              label: nxT('assist_add_server'),
-              kind: NxButtonKind.outline,
-              icon: Icons.dns_outlined,
-              onPressed: () => _go(_Step.server)),
-        ],
         _gap(24),
         _buttons([NxButton(label: nxT('ob_done'), onPressed: _finish)]),
-      ],
-    );
-  }
-
-  Widget _lan(BuildContext context) {
-    final c = NxColors.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _header(context, nxT('lan_title'), nxT('lan_subtitle')),
-        NxField(
-            label: nxT('lan_password'),
-            controller: _lanPassword,
-            obscure: true,
-            autofocus: true,
-            onSubmitted: (_) => _submitLan()),
-        _gap(),
-        NxField(
-            label: nxT('auth_password_again'),
-            controller: _lanPassword2,
-            obscure: true,
-            error: _lanError,
-            onSubmitted: (_) => _submitLan()),
-        _gap(),
-        Text(
-            _lanIps.isEmpty
-                ? nxT('lan_no_ip')
-                : nxT('lan_your_ips', [_lanIps.join('、')]),
-            style: nxText(context, size: 13, color: c.muted)),
-        _gap(24),
-        _buttons([
-          NxButton(
-              label: nxT('ob_done'), loading: _busy, onPressed: _submitLan),
-        ]),
       ],
     );
   }
@@ -631,45 +647,6 @@ class _OptionTileState extends State<_OptionTile> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final String label;
-  final String value;
-  const _InfoRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = NxColors.of(context);
-    return SizedBox(
-      height: 52,
-      child: Row(
-        children: [
-          SizedBox(
-              width: 120,
-              child: Text(label,
-                  style: nxText(context, size: 13, color: c.muted))),
-          Expanded(
-            child: SelectableText(value,
-                style: nxText(context,
-                    size: 16, weight: FontWeight.w600, mono: true)),
-          ),
-          NxButton(
-            label: nxT('assist_copy'),
-            kind: NxButtonKind.ghost,
-            icon: Icons.copy_rounded,
-            height: 30,
-            onPressed: value.isEmpty || value == '–'
-                ? null
-                : () {
-                    Clipboard.setData(ClipboardData(text: value));
-                    showToast(nxT('assist_copied'));
-                  },
-          ),
-        ],
       ),
     );
   }

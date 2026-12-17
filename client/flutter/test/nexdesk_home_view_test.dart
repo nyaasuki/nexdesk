@@ -22,6 +22,7 @@ final sample = NxHomeData(
         name: 'home.example.com',
         role: '主服务器',
         primary: true,
+        isServer: true,
         canManage: true,
         devices: [
           _d('1', '书房台式机', NxStatus.online, self: true),
@@ -31,9 +32,9 @@ final sample = NxHomeData(
         ]),
     const NxGroup(
         id: 'lan',
-        name: '同一网络中的设备',
-        role: '局域网',
-        emptyText: '还没有发现同一网络中的设备',
+        name: '附近的设备',
+        role: '',
+        emptyText: '还没有发现附近的设备',
         emptyAction: '重新查找'),
   ],
   recent: [_d('2', 'MacBook Air', NxStatus.busy, p: NxPlatform.macos)],
@@ -42,8 +43,23 @@ final sample = NxHomeData(
   isAdmin: true,
 );
 
+final noServer = NxHomeData(
+  groups: [
+    NxGroup(
+        id: 'local',
+        name: '本机',
+        role: '',
+        devices: [_d('1', '本机', NxStatus.online, self: true)]),
+    sample.groups.last,
+  ],
+  recent: const [],
+  avatarText: '',
+  accountLabel: '未登录',
+  isAdmin: false,
+);
+
 Future<List<String>> _pump(WidgetTester tester, ThemeData theme,
-    {List<String>? connected}) async {
+    {List<String>? connected, NxHomeData? data}) async {
   tester.view.physicalSize = const Size(1440, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -51,7 +67,7 @@ Future<List<String>> _pump(WidgetTester tester, ThemeData theme,
   await tester.pumpWidget(MaterialApp(
     theme: theme,
     home: NxHomeView(
-      data: sample,
+      data: data ?? sample,
       text: nxHomeText(true),
       on: NxHomeCallbacks(
         onConnect: (d) => calls.add(d.id),
@@ -84,9 +100,26 @@ void main() {
       expect(find.text('在线 · 本机'), findsOneWidget);
       expect(find.text('异常'), findsOneWidget);
       expect(find.text('离线'), findsWidgets);
-      expect(find.text('还没有发现同一网络中的设备'), findsOneWidget);
+      expect(find.text('还没有发现附近的设备'), findsOneWidget);
     });
   }
+
+  testWidgets('server filter lists servers only', (tester) async {
+    await _pump(tester, ThemeData());
+    expect(find.text('服务器'), findsOneWidget);
+    await tester.tap(find.text('服务器'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('home.example.com'), findsWidgets);
+    expect(find.text('附近的设备'), findsOneWidget); // group title only
+  });
+
+  testWidgets('no server: no server filter, default avatar', (tester) async {
+    await _pump(tester, ThemeData(), data: noServer);
+    expect(tester.takeException(), isNull);
+    expect(find.text('服务器'), findsNothing);
+    expect(find.byIcon(Icons.person_outline), findsOneWidget);
+    expect(find.textContaining('分组'), findsNothing);
+  });
 
   testWidgets('admin page lists accounts from the server', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);

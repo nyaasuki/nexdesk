@@ -38,7 +38,7 @@ class NxHomePage extends StatefulWidget {
   State<NxHomePage> createState() => _NxHomePageState();
 }
 
-class _NxHomePageState extends State<NxHomePage> {
+class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   // Read each build: the language can change in settings.
   bool get _zh => nxIsChinese();
   Timer? _timer;
@@ -88,7 +88,23 @@ class _NxHomePageState extends State<NxHomePage> {
     NxAssist.session.addListener(_assistChanged);
     NxAssist.helpEntries.addListener(_changed);
     NxAssist.pending.addListener(_openPending);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _openPending());
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _openPending();
+      await _checkClipboard();
+    });
+  }
+
+  /// Coming back to the app with a 协助码 copied (e.g. from WeChat): offer it.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkClipboard();
+  }
+
+  Future<void> _checkClipboard() async {
+    if (_offering || !mounted) return;
+    final code = await nxClipboardCode(fresh: true);
+    if (code != null) await _offerCode(code);
   }
 
   @override
@@ -100,6 +116,7 @@ class _NxHomePageState extends State<NxHomePage> {
     NxAssist.session.removeListener(_assistChanged);
     NxAssist.helpEntries.removeListener(_changed);
     NxAssist.pending.removeListener(_openPending);
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -116,7 +133,39 @@ class _NxHomePageState extends State<NxHomePage> {
     final link = NxAssist.pending.value;
     if (link == null || !mounted) return;
     NxAssist.pending.value = null;
-    await _startAssist(link);
+    final ok = NxAssist.approved;
+    NxAssist.approved = null;
+    if (ok != null && ok.sameAs(link)) {
+      await _startAssist(link);
+    } else {
+      await _offerCode(NxAssistCode.server(link));
+    }
+  }
+
+  bool _offering = false;
+
+  /// Every 协助码 and link ends here: one question, then "允许".
+  Future<void> _offerCode(NxAssistCode code) async {
+    if (_offering) return;
+    _offering = true;
+    try {
+      nxSeenCode(code);
+      final String question, detail;
+      try {
+        (question, detail) = await nxCodeQuestion(code, _zh, _myIps);
+      } on NxApiException catch (e) {
+        showToast(ta('guest.failed', [e.message]));
+        return;
+      }
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+          context: context,
+          builder: (_) =>
+              NxConfirmCode(zh: _zh, question: question, detail: detail));
+      if (ok == true && mounted) _openCode(code);
+    } finally {
+      _offering = false;
+    }
   }
 
   Future<void> _startAssist(NxAssistLink link) async {
@@ -361,6 +410,7 @@ class _NxHomePageState extends State<NxHomePage> {
       groups.add(NxGroup(
         id: 'server',
         name: _host,
+        isServer: true,
         role: _signedOut
             ? nxHomeT(_zh, 'role.primary')
             : isAdmin
@@ -377,29 +427,32 @@ class _NxHomePageState extends State<NxHomePage> {
       groups.add(NxGroup(
         id: 'local',
         name: t('group.local'),
-        role: t('group.local.note'),
+        role: '',
         devices: [if (_myId.isNotEmpty) _self()],
       ));
       known.add(_myId);
     }
 
+    // "附近的设备": LAN devices no server group already shows. Always last;
+    // with a server it only appears when something is left over.
     final lan = gFFI.lanPeersModel.peers
         .where((p) => p.id != _myId && !known.contains(p.id))
         .map((p) => _fromPeer(p, lan: true))
         .toList();
-    groups.add(NxGroup(
-      id: 'lan',
-      name: t('group.lan'),
-      role: t('role.lan'),
-      note: t('group.lan.note'),
-      devices: lan,
-      emptyText: lan.isEmpty ? t('group.lan.empty') : null,
-      emptyAction: lan.isEmpty ? t('group.lan.scan') : null,
-      onEmptyAction: () {
-        bind.mainDiscover();
-        showToast(t('group.lan.scan'));
-      },
-    ));
+    if (_host.isEmpty || lan.isNotEmpty) {
+      groups.add(NxGroup(
+        id: 'lan',
+        name: t('group.lan'),
+        role: '',
+        devices: lan,
+        emptyText: lan.isEmpty ? t('group.lan.empty') : null,
+        emptyAction: lan.isEmpty ? t('group.lan.scan') : null,
+        onEmptyAction: () {
+          bind.mainDiscover();
+          showToast(t('group.lan.scan'));
+        },
+      ));
+    }
 
     // Recent: prefer the live status the server or LAN already knows.
     final byId = {
@@ -508,55 +561,72 @@ class _NxHomePageState extends State<NxHomePage> {
     ).whenComplete(ctrl.dispose);
   }
 
-  void _assist() {
-    final hours = int.tryParse(bind.mainGetOptionSync(
-            key: 'nx-temporary-password-rotate-hours')) ??
-        2;
+  bool get _serverSignedIn =>
+      _host.isNotEmpty && gFFI.userModel.isLogin && !_signedOut;
+
+  /// A 协助码 or link: join the helper's server, or connect on the LAN.
+  void _openCode(NxAssistCode code) {
+    if (code.isLan) {
+      connect(context, code.bestIp(_myIps), password: code.password);
+    } else {
+      _startAssist(code.link!);
+    }
+  }
+
+  /// The 协助码 or link on the clipboard, or a toast saying there is none.
+  Future<NxAssistCode?> _pasted() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final code = NxAssistCode.parse(data?.text ?? '');
+    if (code == null) showToast(ta('get.none'));
+    return code;
+  }
+
+  Future<void> _copyCode() async {
+    try {
+      final text = await nxMyAssistText(signedIn: _serverSignedIn, zh: _zh);
+      if (text == null) {
+        showToast(ta('get.noip'));
+        return;
+      }
+      await Clipboard.setData(ClipboardData(text: text));
+      showToast(ta('get.copied'));
+    } on NxApiException catch (e) {
+      showToast(e.message);
+    } catch (e) {
+      showToast('$e');
+    }
+  }
+
+  Future<void> _assist() async {
+    // A code is already copied: skip straight to the question.
+    final copied = await nxClipboardCode();
+    if (copied != null) {
+      await _offerCode(copied);
+      return;
+    }
+    if (!mounted) return;
     showDialog(
       context: context,
       builder: (context) {
-        final model = gFFI.serverModel;
-        final idLabel = _host.isEmpty ? t('assist.ip') : t('assist.id');
-        final idValue = _host.isEmpty ? _myIps.join('  ') : _spaced(_myId);
         return NxDialog(
           title: t('assist.title'),
-          actions: [
-            NxButton(
-                label: t('assist.refresh'),
-                kind: NxButtonKind.outline,
-                icon: Icons.refresh,
-                onPressed: () => bind.mainUpdateTemporaryPassword()),
-            NxButton(
-                label: t('assist.copy'),
-                icon: Icons.copy_rounded,
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(
-                      text: '$idLabel: $idValue\n'
-                          '${t('assist.otp')}: ${model.serverPasswd.text}'));
-                  showToast(t('more.copied'));
-                }),
-          ],
+          actions: const [],
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(t('assist.body'),
-                  style: nxText(context,
-                      size: 13, color: NxColors.of(context).muted)),
-              const SizedBox(height: 16),
-              _BigValue(label: idLabel, value: idValue.isEmpty ? '–' : idValue),
-              const SizedBox(height: 12),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: model.serverPasswd,
-                builder: (context, v, _) =>
-                    _BigValue(label: t('assist.otp'), value: v.text),
+              NxGetHelp(
+                zh: _zh,
+                lanOnly: !_serverSignedIn,
+                onPaste: () async {
+                  final nav = Navigator.of(context);
+                  final code = await _pasted();
+                  if (code == null) return;
+                  nav.pop();
+                  _offerCode(code);
+                },
+                onCopy: _copyCode,
               ),
-              if (hours > 0) ...[
-                const SizedBox(height: 8),
-                Text(t('assist.otp.note', [hours]),
-                    style: nxText(context,
-                        size: 12, color: NxColors.of(context).muted)),
-              ],
               if (_host.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 Divider(height: 1, color: NxColors.of(context).border),
@@ -566,7 +636,7 @@ class _NxHomePageState extends State<NxHomePage> {
                 const SizedBox(height: 8),
                 NxHelpOthers(
                   zh: _zh,
-                  signedIn: gFFI.userModel.isLogin && !_signedOut,
+                  signedIn: _serverSignedIn,
                   load: nxMyLinks,
                   create: nxCreateLink,
                   revoke: nxRevokeLink,
@@ -574,6 +644,7 @@ class _NxHomePageState extends State<NxHomePage> {
                     Clipboard.setData(ClipboardData(text: text));
                     showToast(ta('common.copied'));
                   },
+                  codeFor: nxCodeForMyLink,
                 ),
               ],
             ],
@@ -673,12 +744,26 @@ class _NxHomePageState extends State<NxHomePage> {
           PopupMenuItem(
               enabled: false,
               child: Text(gFFI.userModel.displayNameOrUserName)),
+        if (signedIn)
+          PopupMenuItem(value: 'nick', child: Text(t('account.nickname'))),
         PopupMenuItem(
             value: signedIn ? 'out' : 'in',
             child: Text(t(signedIn ? 'account.signout' : 'account.signin'))),
       ],
     );
-    if (choice == 'out') {
+    if (choice == 'nick') {
+      final name = await _ask(t('account.nickname'), t('nickname.hint'),
+          gFFI.userModel.displayName.value);
+      if (name == null) return;
+      try {
+        await nxApiCall('PUT', '/api/nx/me', {'display_name': name.trim()});
+        gFFI.userModel.displayName.value = name.trim();
+        gFFI.userModel.refreshCurrentUser();
+        await _refresh();
+      } on NxApiException catch (e) {
+        showToast(e.message);
+      }
+    } else if (choice == 'out') {
       await gFFI.userModel.logOut();
       await _refresh();
     } else if (choice == 'in') {
@@ -706,6 +791,7 @@ class _NxHomePageState extends State<NxHomePage> {
     return Obx(() {
       // Rebuild when the account changes.
       gFFI.userModel.userName.value;
+      gFFI.userModel.displayName.value;
       gFFI.userModel.isAdmin.value;
       final data = _data();
       if (_admin && !data.isAdmin) _admin = false;
@@ -747,7 +833,14 @@ class _NxHomePageState extends State<NxHomePage> {
           onConnect: (d) => _connect(d),
           onFileTransfer: (d) => _connect(d, files: true),
           onMore: _more,
-          onSearchSubmit: (text) => connect(context, text.replaceAll(' ', '')),
+          onSearchSubmit: (text) {
+            final code = NxAssistCode.parse(text);
+            if (code != null) {
+              _offerCode(code);
+            } else {
+              connect(context, text.replaceAll(' ', ''));
+            }
+          },
           onToggleTheme: _toggleTheme,
           onAssist: _assist,
           onAdmin: () => setState(() => _admin = true),
@@ -762,37 +855,6 @@ class _NxHomePageState extends State<NxHomePage> {
   }
 }
 
-class _BigValue extends StatelessWidget {
-  final String label;
-  final String value;
-  const _BigValue({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = NxColors.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: c.soft,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: nxText(context, size: 12, color: c.muted)),
-          const SizedBox(height: 2),
-          SelectableText(value,
-              style: nxText(context,
-                  size: 22, weight: FontWeight.w600, mono: true)),
-        ],
-      ),
-    );
-  }
-}
-
-/// The stock help cards (install, permissions...) restyled as a quiet
-/// banner for the nexdesk home page.
 class NxHelpBanner extends StatelessWidget {
   final String title;
   final String content;
