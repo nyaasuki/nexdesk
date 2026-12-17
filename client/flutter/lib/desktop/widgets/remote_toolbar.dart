@@ -21,6 +21,7 @@ import '../../common.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../../nexdesk/session/toolbar_style.dart';
+import '../../nexdesk/session/toolbar_groups.dart';
 import '../../common/shared_state.dart';
 import './popup_menu.dart';
 import './kb_layout_type_chooser.dart';
@@ -791,7 +792,6 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       BuildContext context, _ToolbarEdge edge, bool isHorizontal) {
     final List<Widget> toolbarItems = [];
     toolbarItems.add(NxToolbarPeer(id: widget.id, ffi: widget.ffi));
-    toolbarItems.add(_PinMenu(state: widget.state));
     toolbarItems.add(Obx(() {
       final privacyModeState = PrivacyModeState.find(widget.id);
       if ((privacyModeState.isEmpty ||
@@ -822,8 +822,6 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       }
     }));
 
-    toolbarItems
-        .add(_ControlMenu(id: widget.id, ffi: widget.ffi, state: widget.state));
     if (bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) !=
         'Y') {
       toolbarItems.add(_DisplayMenu(
@@ -839,11 +837,30 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
             'Y') {
       toolbarItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
     }
+    toolbarItems
+        .add(_ControlMenu(id: widget.id, ffi: widget.ffi, state: widget.state));
+    if (widget.ffi.connType == ConnType.defaultConn && isDesktop) {
+      toolbarItems.add(_NxFilesButton(id: widget.id, ffi: widget.ffi));
+    }
     toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
     if (!isWeb) {
       toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
     }
-    if (!isWeb) toolbarItems.add(_RecordMenu());
+    // nexdesk: recording starts from 更多; the red button only shows while
+    // recording, to stop it.
+    if (!isWeb) toolbarItems.add(_RecordMenu(onlyWhileRecording: true));
+    toolbarItems
+        .add(_NxMoreMenu(id: widget.id, ffi: widget.ffi, state: widget.state));
+    toolbarItems.add(Obx(() => _IconMenuButton(
+          assetName: stateGlobal.fullscreen.isTrue
+              ? 'assets/fullscreen_exit.svg'
+              : 'assets/fullscreen.svg',
+          tooltip: nxToolbarT(
+              stateGlobal.fullscreen.isTrue ? 'exitFullscreen' : 'fullscreen'),
+          onPressed: () => _setFullscreen(!stateGlobal.fullscreen.value),
+          color: _ToolbarTheme.blueColor,
+          hoverColor: _ToolbarTheme.hoverBlueColor,
+        )));
     toolbarItems.add(_CloseMenu(id: widget.id, ffi: widget.ffi));
     final toolbarBorderRadius =
         BorderRadius.all(Radius.circular(kNxToolbarRadius));
@@ -922,6 +939,8 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
   }
 }
 
+// nexdesk: replaced by 更多 › 工具栏自动隐藏; kept to ease upstream merges.
+// ignore: unused_element
 class _PinMenu extends StatelessWidget {
   final ToolbarState state;
   const _PinMenu({Key? key, required this.state}) : super(key: key);
@@ -1084,7 +1103,7 @@ class _MonitorMenu extends StatelessWidget {
     final monitorsIcon =
         globalMonitorsWidget(width, Colors.white, Colors.black38);
     return _IconSubmenuButton(
-        tooltip: 'Select Monitor',
+        tooltip: nxToolbarT('monitors'),
         icon: monitorsIcon,
         ffi: ffi,
         width: width.value,
@@ -1300,49 +1319,105 @@ class _ControlMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _IconSubmenuButton(
-        tooltip: 'Control Actions',
+        tooltip: nxToolbarT('actions'),
         svg: "assets/actions.svg",
         color: _ToolbarTheme.blueColor,
         hoverColor: _ToolbarTheme.hoverBlueColor,
         ffi: ffi,
-        menuChildrenGetter: (_) => toolbarControls(context, id, ffi).map((e) {
-              if (e.divider) {
-                return Divider();
-              } else {
-                final hint = e.actionId == null
-                    ? null
-                    : ShortcutDisplay.formatFor(e.actionId!);
-                final child = hint == null
-                    ? e.child
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(child: e.child),
-                          Flexible(
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 16),
-                              child: Text(
-                                hint,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(context).hintColor,
-                                    ),
+        menuChildrenGetter: (_) => [
+              ...nxTrimDividers(toolbarControls(context, id, ffi)
+                      .where((e) => !nxIsMoreControl(e) && !nxIsTransferFile(e))
+                      .toList())
+                  .map((e) {
+                if (e.divider) {
+                  return Divider();
+                } else {
+                  final hint = e.actionId == null
+                      ? null
+                      : ShortcutDisplay.formatFor(e.actionId!);
+                  final child = hint == null
+                      ? e.child
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(child: e.child),
+                            Flexible(
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 16),
+                                child: Text(
+                                  hint,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(context).hintColor,
+                                      ),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      );
-                return MenuButton(
-                    child: child,
-                    onPressed: e.onPressed,
-                    ffi: ffi,
-                    trailingIcon: e.trailingIcon);
-              }
-            }).toList());
+                          ],
+                        );
+                  return MenuButton(
+                      child: child,
+                      onPressed: e.onPressed,
+                      ffi: ffi,
+                      trailingIcon: e.trailingIcon);
+                }
+              }),
+              ..._nxActionToggles(context),
+            ]);
+  }
+
+  // nexdesk: switches that the design puts under 操作 (upstream had them
+  // under display and keyboard settings).
+  List<Widget> _nxActionToggles(BuildContext context) {
+    if (ffi.connType != ConnType.defaultConn) return [];
+    final pi = ffi.ffiModel.pi;
+    final ffiModel = ffi.ffiModel;
+    final out = <Widget>[Divider()];
+    final privacyModeState = PrivacyModeState.find(id);
+    if ((pi.features.privacyMode || privacyModeState.isNotEmpty) &&
+        (ffiModel.keyboard || privacyModeState.isNotEmpty)) {
+      final privacyModeList =
+          toolbarPrivacyMode(privacyModeState, context, id, ffi);
+      if (privacyModeList.length == 1) {
+        out.add(CkbMenuButton(
+            value: privacyModeList[0].value,
+            onChanged: privacyModeList[0].onChanged,
+            child: privacyModeList[0].child,
+            ffi: ffi));
+      } else if (privacyModeList.length > 1) {
+        out.add(_SubmenuButton(
+            ffi: ffi,
+            child: Text(translate('Privacy mode')),
+            menuChildren: privacyModeList
+                .map((e) => CkbMenuButton(
+                    value: e.value,
+                    onChanged: e.onChanged,
+                    child: e.child,
+                    ffi: ffi))
+                .toList()));
+      }
+    }
+    if (ffiModel.keyboard) {
+      out.add(_KeyboardMenu(id: id, ffi: ffi).viewMode());
+    }
+    out.add(futureBuilder(
+        future: toolbarDisplayToggle(context, id, ffi),
+        hasData: (data) {
+          final v = (data as List<TToggleMenu>).where(nxIsActionToggle);
+          return Column(
+              children: v
+                  .map((e) => CkbMenuButton(
+                      value: e.value,
+                      onChanged: e.onChanged,
+                      child: e.child,
+                      ffi: ffi))
+                  .toList());
+        }));
+    return out;
   }
 }
 
@@ -1770,40 +1845,12 @@ class _DisplayMenuState extends State<_DisplayMenu> {
         Divider(),
         toggles(),
       ];
-      // privacy mode
-      final privacyModeState = PrivacyModeState.find(id);
-      if (ffi.connType == ConnType.defaultConn &&
-          (pi.features.privacyMode || privacyModeState.isNotEmpty) &&
-          (ffiModel.keyboard || privacyModeState.isNotEmpty)) {
-        final privacyModeList =
-            toolbarPrivacyMode(privacyModeState, context, id, ffi);
-        if (privacyModeList.length == 1) {
-          menuChildren.add(CkbMenuButton(
-              value: privacyModeList[0].value,
-              onChanged: privacyModeList[0].onChanged,
-              child: privacyModeList[0].child,
-              ffi: ffi));
-        } else if (privacyModeList.length > 1) {
-          menuChildren.addAll([
-            Divider(),
-            _SubmenuButton(
-                ffi: widget.ffi,
-                child: Text(translate('Privacy mode')),
-                menuChildren: privacyModeList
-                    .map((e) => CkbMenuButton(
-                        value: e.value,
-                        onChanged: e.onChanged,
-                        child: e.child,
-                        ffi: ffi))
-                    .toList()),
-          ]);
-        }
-      }
+      // nexdesk: privacy mode moved to 操作 (_ControlMenu).
       return menuChildren;
     }
 
     return _IconSubmenuButton(
-      tooltip: 'Display Settings',
+      tooltip: nxToolbarT('display'),
       svg: "assets/display.svg",
       ffi: widget.ffi,
       color: _ToolbarTheme.blueColor,
@@ -2019,7 +2066,10 @@ class _DisplayMenuState extends State<_DisplayMenu> {
     return futureBuilder(
         future: toolbarDisplayToggle(context, id, ffi),
         hasData: (data) {
-          final v = data as List<TToggleMenu>;
+          // nexdesk: some of these moved to 操作 (_ControlMenu).
+          final v = (data as List<TToggleMenu>)
+              .where((e) => !nxIsActionToggle(e))
+              .toList();
           if (v.isEmpty) return Offstage();
           return Column(
               children: v
@@ -2564,7 +2614,7 @@ class _KeyboardMenu extends StatelessWidget {
     }
 
     return _IconSubmenuButton(
-        tooltip: 'Keyboard Settings',
+        tooltip: nxToolbarT('input'),
         svg: "assets/keyboard_mouse.svg",
         ffi: ffi,
         color: _ToolbarTheme.blueColor,
@@ -2574,7 +2624,7 @@ class _KeyboardMenu extends StatelessWidget {
               localKeyboardType(),
               inputSource(),
               Divider(),
-              viewMode(),
+              // nexdesk: view mode moved to 操作 (_ControlMenu).
               if ([kPeerPlatformWindows, kPeerPlatformMacOS, kPeerPlatformLinux]
                   .contains(pi.platform))
                 showMyCursor(),
@@ -2831,7 +2881,7 @@ class _ChatMenuState extends State<_ChatMenu> {
       return buildTextChatButton();
     } else {
       return _IconSubmenuButton(
-          tooltip: 'Chat',
+          tooltip: nxToolbarT('chat'),
           key: chatButtonKey,
           svg: 'assets/chat.svg',
           ffi: widget.ffi,
@@ -2963,7 +3013,9 @@ class _VoiceCallMenu extends StatelessWidget {
 }
 
 class _RecordMenu extends StatelessWidget {
-  const _RecordMenu({Key? key}) : super(key: key);
+  final bool onlyWhileRecording;
+  const _RecordMenu({Key? key, this.onlyWhileRecording = false})
+      : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -2973,7 +3025,9 @@ class _RecordMenu extends StatelessWidget {
         bind.mainGetLocalOption(key: kOptionHideRecordingButton) == 'Y';
     final visible = !hideRecordingButton &&
         (recordingModel.start || ffi.permissions['recording'] != false);
-    if (!visible) return Offstage();
+    if (!visible || (onlyWhileRecording && !recordingModel.start)) {
+      return Offstage();
+    }
     return _IconMenuButton(
       assetName: 'assets/rec.svg',
       tooltip: recordingModel.start
@@ -3011,6 +3065,81 @@ class _CloseMenu extends StatelessWidget {
       color: _ToolbarTheme.redColor,
       hoverColor: _ToolbarTheme.hoverRedColor,
     );
+  }
+}
+
+// nexdesk: 传文件 gets its own button (upstream: Control Actions › Transfer file).
+class _NxFilesButton extends StatelessWidget {
+  final String id;
+  final FFI ffi;
+  const _NxFilesButton({Key? key, required this.id, required this.ffi})
+      : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return _IconMenuButton(
+      assetName: 'assets/file_transfer.svg',
+      tooltip: nxToolbarT('files'),
+      onPressed: () {
+        for (final e in toolbarControls(context, id, ffi)) {
+          if (nxIsTransferFile(e)) {
+            e.onPressed?.call();
+            return;
+          }
+        }
+      },
+      color: _ToolbarTheme.blueColor,
+      hoverColor: _ToolbarTheme.hoverBlueColor,
+    );
+  }
+}
+
+// nexdesk: 更多 = recording, terminal, port forwarding, camera, switch
+// sides, note (from Control Actions) and toolbar auto-hide (was the pin).
+class _NxMoreMenu extends StatelessWidget {
+  final String id;
+  final FFI ffi;
+  final ToolbarState state;
+  const _NxMoreMenu(
+      {Key? key, required this.id, required this.ffi, required this.state})
+      : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return _IconSubmenuButton(
+        tooltip: nxToolbarT('more'),
+        svg: 'assets/dots.svg',
+        ffi: ffi,
+        color: _ToolbarTheme.blueColor,
+        hoverColor: _ToolbarTheme.hoverBlueColor,
+        menuChildrenGetter: (_) {
+          final recording = ffi.recordingModel;
+          final canRecord = !isWeb &&
+              bind.mainGetLocalOption(key: kOptionHideRecordingButton) != 'Y' &&
+              (recording.start ||
+                  ffi.ffiModel.permissions['recording'] != false);
+          final more = toolbarControls(context, id, ffi)
+              .where((e) => !e.divider && nxIsMoreControl(e));
+          return [
+            if (canRecord)
+              MenuButton(
+                  child: Text(
+                      nxToolbarT(recording.start ? 'stopRecord' : 'record')),
+                  onPressed: () => recording.toggle(),
+                  ffi: ffi),
+            ...more.map((e) => MenuButton(
+                child: e.child,
+                onPressed: e.onPressed,
+                ffi: ffi,
+                trailingIcon: e.trailingIcon)),
+            Divider(),
+            Obx(() => CkbMenuButton(
+                value: !state.pin,
+                onChanged: (_) => state.switchPin(),
+                child: Text(nxToolbarT('autoHide')),
+                ffi: ffi)),
+          ];
+        });
   }
 }
 
