@@ -530,7 +530,8 @@ class _NxOnboardingPageState extends State<NxOnboardingPage>
               NxConfirmCode(zh: zh, question: question, detail: detail));
       if (ok != true || !mounted) return;
       if (code.isLan) {
-        connect(context, code.bestIp(_lanIps), password: code.password);
+        connect(context, code.bestIp(_lanIps),
+            password: code.password.isEmpty ? null : code.password);
       } else {
         // The home page joins the helper's server without asking again.
         NxAssist.approved = code.link;

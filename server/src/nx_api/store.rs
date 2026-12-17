@@ -161,6 +161,9 @@ pub struct Device {
     pub last_heartbeat: i64,
     pub last_registered: i64,
     pub created_at: i64,
+    /// Set by the device itself; lets its owner's other computers sign in
+    /// to it without a password or a click. Only ever sent to the owner.
+    pub access_key: String,
 }
 
 /// A device row plus its owner's name, for listings.
@@ -254,7 +257,8 @@ pub struct Store {
 }
 
 const DEVICE_COLS: &str = "d.id, d.uuid, d.owner_id, d.alias, d.hostname, d.os, d.os_user, d.cpu, \
-     d.memory, d.version, d.conns, d.last_heartbeat, d.last_registered, d.created_at, coalesce(u.username, '') as owner_name";
+     d.memory, d.version, d.conns, d.last_heartbeat, d.last_registered, d.created_at, d.access_key, \
+     coalesce(u.username, '') as owner_name";
 
 fn device_row(r: &sqlx::sqlite::SqliteRow) -> DbResult<DeviceRow> {
     use sqlx::FromRow;
@@ -302,6 +306,8 @@ impl Store {
         }
         // Columns added after a table first shipped.
         self.add_column("nx_assist", "target_id", "text not null default ''")
+            .await?;
+        self.add_column("nx_device", "access_key", "text not null default ''")
             .await?;
         Ok(())
     }
@@ -574,7 +580,9 @@ impl Store {
     pub async fn claim_device(&self, id: &str, uuid: &[u8], user_id: i64) -> DbResult<()> {
         sqlx::query(
             "insert into nx_device(id, uuid, owner_id, created_at) values(?, ?, ?, ?)
-             on conflict(id) do update set uuid = excluded.uuid, owner_id = excluded.owner_id",
+             on conflict(id) do update set uuid = excluded.uuid, owner_id = excluded.owner_id,
+                 access_key = case when nx_device.owner_id is excluded.owner_id
+                                   then nx_device.access_key else '' end",
         )
         .bind(id)
         .bind(uuid)
@@ -635,7 +643,7 @@ impl Store {
     }
 
     pub async fn release_device(&self, id: &str) -> DbResult<()> {
-        sqlx::query("update nx_device set owner_id = null, alias = '' where id = ?")
+        sqlx::query("update nx_device set owner_id = null, alias = '', access_key = '' where id = ?")
             .bind(id)
             .execute(&self.pool)
             .await?;
@@ -677,6 +685,17 @@ impl Store {
     }
 
     /// Devices the user owns or has been given access to.
+    /// Only the device's owner may set its key. Returns whether it was set.
+    pub async fn set_device_key(&self, id: &str, owner: i64, key: &str) -> DbResult<bool> {
+        let r = sqlx::query("update nx_device set access_key = ? where id = ? and owner_id = ?")
+            .bind(key)
+            .bind(id)
+            .bind(owner)
+            .execute(&self.pool)
+            .await?;
+        Ok(r.rows_affected() > 0)
+    }
+
     pub async fn devices_for(&self, user_id: i64) -> DbResult<Vec<DeviceRow>> {
         let sql = format!(
             "select {DEVICE_COLS} from nx_device d left join nx_user u on u.id = d.owner_id
@@ -1332,6 +1351,29 @@ mod tests {
             s.release_device("111").await.unwrap();
             assert!(!s.can_see(a, "111").await.unwrap());
             assert!(!s.can_see(b, "111").await.unwrap());
+        });
+    }
+
+    #[test]
+    fn device_key_belongs_to_the_owner() {
+        run(async {
+            let s = Store::memory().await;
+            let a = s.create_user("a", "", "h", false).await.unwrap();
+            let b = s.create_user("b", "", "h", false).await.unwrap();
+            s.claim_device("111", b"u", a).await.unwrap();
+            let key = "k".repeat(32);
+            assert!(!s.set_device_key("111", b, &key).await.unwrap());
+            assert!(s.set_device_key("111", a, &key).await.unwrap());
+            assert_eq!(s.device("111").await.unwrap().unwrap().access_key, key);
+            // Signing in again as the same account keeps it...
+            s.claim_device("111", b"u", a).await.unwrap();
+            assert_eq!(s.device("111").await.unwrap().unwrap().access_key, key);
+            // ...another account, or letting go of the device, drops it.
+            s.claim_device("111", b"u", b).await.unwrap();
+            assert_eq!(s.device("111").await.unwrap().unwrap().access_key, "");
+            s.set_device_key("111", b, &key).await.unwrap();
+            s.release_device("111").await.unwrap();
+            assert_eq!(s.device("111").await.unwrap().unwrap().access_key, "");
         });
     }
 

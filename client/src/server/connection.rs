@@ -2805,6 +2805,11 @@ impl Connection<'_> {
                 }
             }
         }
+        // nexdesk: the owner's other computers sign in with this device's key.
+        if crate::nexdesk::device_key_ok(|key| self.validate_password_plain(key)) {
+            self.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::PermanentPassword);
+            return true;
+        }
         false
     }
 

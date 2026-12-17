@@ -15,6 +15,20 @@ use std::{
 pub const OPTION_TEMP_PASSWORD_ROTATE_HOURS: &str = "nx-temporary-password-rotate-hours";
 const DEFAULT_ROTATE_HOURS: u64 = 2;
 
+/// A random key this computer makes and gives to its account's server
+/// (`PUT /api/nx/devices/:id/key`). The server hands it only to the same
+/// account, whose other computers send it as the password: they connect to
+/// their own devices with no password prompt and no click. Shared devices
+/// and help links never see it. Kept in `Config` so the service reads it too.
+pub const OPTION_DEVICE_KEY: &str = "nx-device-key";
+
+/// Whether a login presented this computer's device key. [check] hashes a
+/// candidate with the connection's salt and compares it to what was sent.
+pub fn device_key_ok(check: impl Fn(&str) -> bool) -> bool {
+    let key = Config::get_option(OPTION_DEVICE_KEY);
+    key.len() >= 32 && check(&key)
+}
+
 /// Whether a direct IP connection comes from the local network. Direct IP
 /// access is on by default in nexdesk, but only for these addresses: a
 /// computer with a public IP or a forwarded port would otherwise invite the

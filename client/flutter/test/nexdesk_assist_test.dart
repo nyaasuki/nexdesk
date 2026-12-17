@@ -219,6 +219,14 @@ void main() {
       expect(NxAssistCode.find('nx1-@@@'), isNull);
       expect(NxAssistCode.find('nx1-THx8MS4yLjM'), isNull); // L||1.2.3
     });
+
+    test('lan codes carry no password', () {
+      final text = const NxAssistCode.lan(['10.0.0.2'], '').encode();
+      final back = NxAssistCode.find(text)!;
+      expect(back.isLan, isTrue);
+      expect(back.password, isEmpty);
+      expect(back.ips, ['10.0.0.2']);
+    });
   });
 
   testWidgets('get help: one big paste button, small copy link',

@@ -31,7 +31,7 @@ const Map<String, (String, String)> _texts = {
   ),
   'ask.control': ('连接 {0} 的电脑？', 'Connect to {0}\'s computer?'),
   'ask.lan': ('连接 {0}？', 'Connect to {0}?'),
-  'ask.allow': ('允许', 'Allow'),
+  'ask.connect': ('连接', 'Connect'),
 
   // helper side
   'others.title': ('协助链接', 'Links'),

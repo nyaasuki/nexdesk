@@ -51,6 +51,9 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
 
   List<Map<String, dynamic>> _serverDevices = [];
 
+  /// Device keys of my own devices, from the server (never shown).
+  Map<String, String> _deviceKeys = {};
+
   /// Computers waiting for me through my assist and help links.
   List<Map<String, dynamic>> _guests = [];
   int _serverTime = 0;
@@ -251,7 +254,12 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
     try {
       final (list, guests, now) = await nxFetchDevices();
       if (!mounted) return;
+      nxSyncDeviceKey(_host, gFFI.userModel.userName.value);
       setState(() {
+        _deviceKeys = {
+          for (final d in list)
+            if ('${d['key'] ?? ''}'.isNotEmpty) '${d['id']}': '${d['key']}'
+        };
         _serverDevices = list;
         _guests = guests;
         _serverTime = now;
@@ -485,8 +493,15 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
     return d.id;
   }
 
+  /// My own devices sign in with their device key: no password, no click.
+  String? _keyFor(String id) {
+    final k = _deviceKeys[id];
+    return k == null || k.isEmpty ? null : k;
+  }
+
   void _connect(NxDevice d, {bool files = false}) =>
-      connect(context, _target(d), isFileTransfer: files);
+      connect(context, _target(d),
+          isFileTransfer: files, password: _keyFor(d.id));
 
   void _openAdd([String address = '']) => setState(() {
         _adding = true;
@@ -567,7 +582,8 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   /// A 协助码 or link: join the helper's server, or connect on the LAN.
   void _openCode(NxAssistCode code) {
     if (code.isLan) {
-      connect(context, code.bestIp(_myIps), password: code.password);
+      connect(context, code.bestIp(_myIps),
+          password: code.password.isEmpty ? null : code.password);
     } else {
       _startAssist(code.link!);
     }
@@ -838,7 +854,8 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
             if (code != null) {
               _offerCode(code);
             } else {
-              connect(context, text.replaceAll(' ', ''));
+              final id = text.replaceAll(' ', '');
+              connect(context, id, password: _keyFor(id));
             }
           },
           onToggleTheme: _toggleTheme,
