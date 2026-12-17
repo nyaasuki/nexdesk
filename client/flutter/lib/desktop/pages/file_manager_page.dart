@@ -23,6 +23,7 @@ import 'package:flutter_hbb/web/dummy.dart'
 import '../../consts.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import '../../common.dart';
+import '../../nexdesk/session/accent.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../widgets/popup_menu.dart';
@@ -316,7 +317,7 @@ class _FileManagerPageState extends State<FileManagerPage>
                                   ),
                                   barRadius: Radius.circular(15),
                                   percent: item.percent,
-                                  progressColor: MyTheme.accent,
+                                  progressColor: nxAccent(context),
                                   backgroundColor: Theme.of(context).hoverColor,
                                   lineHeight: kDesktopFileTransferRowHeight,
                                 ).paddingSymmetric(vertical: 8),
@@ -338,8 +339,8 @@ class _FileManagerPageState extends State<FileManagerPage>
                                   "assets/refresh.svg",
                                   colorFilter: svgColor(Colors.white),
                                 ),
-                                color: MyTheme.accent,
-                                hoverColor: MyTheme.accent80,
+                                color: nxAccent(context),
+                                hoverColor: nxAccent80(context),
                               ),
                             ),
                             MenuButton(
@@ -352,8 +353,8 @@ class _FileManagerPageState extends State<FileManagerPage>
                                 jobController.jobTable.removeAt(index);
                                 jobController.cancelJob(item.id);
                               },
-                              color: MyTheme.accent,
-                              hoverColor: MyTheme.accent80,
+                              color: nxAccent(context),
+                              hoverColor: nxAccent80(context),
                             ),
                           ],
                         ).marginAll(12),
@@ -565,7 +566,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                           height: 50,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.all(Radius.circular(8)),
-                            color: MyTheme.accent,
+                            color: nxAccent(context),
                           ),
                           padding: EdgeInsets.all(8.0),
                           child: FutureBuilder<String>(
@@ -804,7 +805,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 SvgPicture.asset("assets/folder_new.svg",
-                                    colorFilter: svgColor(MyTheme.accent)),
+                                    colorFilter: svgColor(nxAccent(context))),
                                 Text(
                                   translate("Create Folder"),
                                 ).paddingOnly(
@@ -883,8 +884,8 @@ class _FileManagerViewState extends State<FileManagerView> {
                                 : EdgeInsets.only(right: 10)),
                         backgroundColor: MaterialStateProperty.all(
                           selectedItems.items.isEmpty
-                              ? MyTheme.accent80
-                              : MyTheme.accent,
+                              ? nxAccent80(context)
+                              : nxAccent(context),
                         ),
                       ),
                       onPressed: () =>
@@ -942,8 +943,8 @@ class _FileManagerViewState extends State<FileManagerView> {
                               : EdgeInsets.only(right: 10)),
                       backgroundColor: MaterialStateProperty.all(
                         selectedItems.items.isEmpty
-                            ? MyTheme.accent80
-                            : MyTheme.accent,
+                            ? nxAccent80(context)
+                            : nxAccent(context),
                       ),
                     ),
                     onPressed: SelectedItems.valid(selectedItems.items)
@@ -1195,14 +1196,14 @@ class _FileManagerViewState extends State<FileManagerView> {
             child: Obx(() => Container(
                 decoration: BoxDecoration(
                   color: selectedItems.items.contains(entry)
-                      ? MyTheme.button
+                      ? nxSelectedRow(context)
                       : Theme.of(context).cardColor,
                   borderRadius: BorderRadius.all(
                     Radius.circular(5.0),
                   ),
                   border: rightClickEntry.value == entry
                       ? Border.all(
-                          color: MyTheme.button,
+                          color: nxAccent(context),
                           width: 1.0,
                         )
                       : null,
@@ -1244,11 +1245,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                               ),
                                         Expanded(
                                             child: Text(entry.name.nonBreaking,
-                                                style: TextStyle(
-                                                    color: selectedItems.items
-                                                            .contains(entry)
-                                                        ? Colors.white
-                                                        : null),
+                                                style: TextStyle(color: null),
                                                 overflow:
                                                     TextOverflow.ellipsis))
                                       ]),
@@ -1273,10 +1270,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 12,
-                                          color: selectedItems.items
-                                                  .contains(entry)
-                                              ? Colors.white70
-                                              : MyTheme.darkGray,
+                                          color: MyTheme.darkGray,
                                         ),
                                       )),
                                 ),
@@ -1299,11 +1293,7 @@ class _FileManagerViewState extends State<FileManagerView> {
                                     sizeStr,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                        fontSize: 10,
-                                        color:
-                                            selectedItems.items.contains(entry)
-                                                ? Colors.white70
-                                                : MyTheme.darkGray),
+                                        fontSize: 10, color: MyTheme.darkGray),
                                   ),
                                 ),
                                 onTap: onTap,

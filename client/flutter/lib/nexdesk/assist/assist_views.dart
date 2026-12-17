@@ -697,34 +697,6 @@ class _NxAddHelpDialogState extends State<NxAddHelpDialog> {
 }
 
 /// A menu row with an icon, a title and a hint.
-class NxMenuRow extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String note;
-  const NxMenuRow(
-      {super.key, required this.icon, required this.title, required this.note});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = NxColors.of(context);
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: c.fg),
-        const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(title,
-                style: nxText(context, size: 14, weight: FontWeight.w600)),
-            Text(note, style: nxText(context, size: 12, color: c.muted)),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
 /// What "复制" puts on the clipboard: one line with the link, one with the
 /// 协助码 (left out when there is none).
 String nxShareText(bool zh, String kind, String url, String code) {

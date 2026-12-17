@@ -118,13 +118,14 @@ const Map<String, (String, String)> _texts = {
   ),
   'perm.open': ('去授权', 'Allow'),
   'admin.title': ('服务器管理', 'Server admin'),
-  'admin.tab.users': ('账号', 'Accounts'),
+  'admin.tab.users': ('成员', 'Members'),
+  'admin.closedReg': ('公开注册已关闭', 'Public sign-up is off'),
   'admin.tab.invites': ('注册邀请', 'Invites'),
   'admin.tab.devices': ('设备', 'Devices'),
   'admin.tab.log': ('登录记录', 'Sign-ins'),
   'admin.loadFailed': ('读取失败：{0}', 'Could not load: {0}'),
   'admin.empty': ('还没有内容', 'Nothing here yet'),
-  'admin.users.add': ('开账号', 'New account'),
+  'admin.users.add': ('创建账号', 'New account'),
   'admin.users.note': (
     '账号只能由管理员开，或者凭你发出的一次性邀请自己注册。',
     'Accounts are created by an admin, or by someone using an invite you send.'
@@ -159,7 +160,7 @@ const Map<String, (String, String)> _texts = {
     '改完后这个账号在所有设备上都会退出，需要用新密码重新登录。',
     'This signs the account out everywhere; it signs in again with the new password.'
   ),
-  'admin.invites.add': ('新建邀请', 'New invite'),
+  'admin.invites.add': ('生成注册邀请', 'New sign-up invite'),
   'admin.invites.note': (
     '每个邀请只能注册一个账号，24 小时后失效。邀请码只在创建时显示一次。',
     'Each invite registers one account and expires after 24 hours. The code is shown only once.'

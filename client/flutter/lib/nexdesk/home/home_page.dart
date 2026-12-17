@@ -18,8 +18,11 @@ import '../assist/assist_link.dart';
 import '../assist/assist_service.dart';
 import '../assist/assist_strings.dart';
 import '../assist/assist_views.dart';
+import '../menu.dart';
 import '../onboarding_page.dart';
 import '../server_api.dart';
+import '../session/session_ui.dart';
+import '../settings/settings_page.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'admin_page.dart';
@@ -68,6 +71,9 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
 
   /// Showing the server admin page instead of the devices.
   bool _admin = false;
+  bool _settings = false;
+  String _version = '';
+  late final _settingsApi = _NxSettingsApiImpl(this);
   String _addAddress = '';
 
   String t(String key, [List<Object> args = const []]) =>
@@ -80,6 +86,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     gFFI.recentPeersModel.addListener(_changed);
+    bind.mainGetVersion().then((v) => _version = v);
     gFFI.lanPeersModel.addListener(_lanChanged);
     _reloadLocal();
     bind.mainLoadRecentPeers();
@@ -499,9 +506,12 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
     return k == null || k.isEmpty ? null : k;
   }
 
-  void _connect(NxDevice d, {bool files = false}) =>
-      connect(context, _target(d),
-          isFileTransfer: files, password: _keyFor(d.id));
+  Future<void> _connect(NxDevice d, {bool files = false}) async {
+    await nxRememberPeer(_target(d), d.name, d.os);
+    if (!mounted) return;
+    connect(context, _target(d),
+        isFileTransfer: files, password: _keyFor(d.id));
+  }
 
   void _openAdd([String address = '']) => setState(() {
         _adding = true;
@@ -511,17 +521,19 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   Future<void> _more(NxDevice d, Offset at) async {
     final onServer = _serverDevices.any((x) => '${x['id']}' == d.id);
     final isRecent = gFFI.recentPeersModel.peers.any((p) => p.id == d.id);
-    final choice = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
+    final choice = await nxShowMenu<String>(
+      context,
+      anchor: at,
       items: [
         if (onServer)
-          PopupMenuItem(value: 'rename', child: Text(t('more.rename'))),
-        PopupMenuItem(value: 'copy', child: Text(t('more.copyId'))),
-        if (onServer && !d.isSelf)
-          PopupMenuItem(value: 'remove', child: Text(t('more.remove'))),
+          NxMenuItem('rename', t('more.rename'), icon: Icons.edit_outlined),
+        NxMenuItem('copy', t('more.copyId'), icon: Icons.copy_rounded),
         if (isRecent)
-          PopupMenuItem(value: 'recent', child: Text(t('more.removeRecent'))),
+          NxMenuItem('recent', t('more.removeRecent'),
+              icon: Icons.history_rounded),
+        if (onServer && !d.isSelf)
+          NxMenuItem('remove', t('more.remove'),
+              icon: Icons.delete_outline_rounded, danger: true),
       ],
     );
     if (!mounted || choice == null) return;
@@ -671,24 +683,16 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _addMenu(Offset at) async {
-    final choice = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(at.dx - 140, at.dy - 130, at.dx, at.dy),
+    final choice = await nxShowMenu<String>(
+      context,
+      anchor: at.translate(0, -8),
+      above: true,
+      width: 280,
       items: [
-        PopupMenuItem(
-            value: 'server',
-            height: 56,
-            child: NxMenuRow(
-                icon: Icons.dns_outlined,
-                title: ta('add.server'),
-                note: ta('add.server.note'))),
-        PopupMenuItem(
-            value: 'help',
-            height: 56,
-            child: NxMenuRow(
-                icon: Icons.pan_tool_outlined,
-                title: ta('help.add.menu'),
-                note: ta('help.add.menu.note'))),
+        NxMenuItem('server', ta('add.server'),
+            icon: Icons.dns_outlined, note: ta('add.server.note')),
+        NxMenuItem('help', ta('help.add.menu'),
+            icon: Icons.pan_tool_outlined, note: ta('help.add.menu.note')),
       ],
     );
     if (!mounted) return;
@@ -752,21 +756,22 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
 
   Future<void> _account(Offset at) async {
     final signedIn = gFFI.userModel.isLogin && !_signedOut;
-    final choice = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(at.dx, at.dy, at.dx, at.dy),
+    final choice = await nxShowMenu<String>(
+      context,
+      anchor: at,
       items: [
+        if (signedIn) NxMenuItem.label(gFFI.userModel.displayNameOrUserName),
         if (signedIn)
-          PopupMenuItem(
-              enabled: false,
-              child: Text(gFFI.userModel.displayNameOrUserName)),
-        if (signedIn)
-          PopupMenuItem(value: 'nick', child: Text(t('account.nickname'))),
-        PopupMenuItem(
-            value: signedIn ? 'out' : 'in',
-            child: Text(t(signedIn ? 'account.signout' : 'account.signin'))),
+          NxMenuItem('nick', t('account.nickname'), icon: Icons.badge_outlined),
+        NxMenuItem(signedIn ? 'out' : 'in',
+            t(signedIn ? 'account.signout' : 'account.signin'),
+            icon: signedIn ? Icons.logout_rounded : Icons.login_rounded),
       ],
     );
+    await _accountAction(choice);
+  }
+
+  Future<void> _accountAction(String? choice) async {
     if (choice == 'nick') {
       final name = await _ask(t('account.nickname'), t('nickname.hint'),
           gFFI.userModel.displayName.value);
@@ -812,6 +817,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
       final data = _data();
       if (_admin && !data.isAdmin) _admin = false;
       final guest = NxAssist.session.value;
+      final settings = _settings && guest == null;
       return NxHomeView(
         data: data,
         page: guest != null
@@ -825,22 +831,28 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
                   showToast(ta('guest.ended'));
                 },
               )
-            : _admin
-                ? NxAdminPage(
-                    key: ValueKey(_host),
-                    zh: _zh,
-                    host: _host,
-                    myName: gFFI.userModel.userName.value,
-                    onSignedOut: () {
-                      setState(() => _admin = false);
-                      _refresh();
-                    },
-                    call: nxAdminCall,
-                    toast: showToast,
-                  )
-                : null,
+            : settings
+                ? NxSettingsPage(zh: _zh, api: _settingsApi)
+                : _admin
+                    ? NxAdminPage(
+                        key: ValueKey(_host),
+                        zh: _zh,
+                        host: _host,
+                        myName: gFFI.userModel.userName.value,
+                        onSignedOut: () {
+                          setState(() => _admin = false);
+                          _refresh();
+                        },
+                        call: nxAdminCall,
+                        toast: showToast,
+                      )
+                    : null,
+        activePage: settings ? 'settings' : (_admin ? 'admin' : null),
         onDevices: () {
-          setState(() => _admin = false);
+          setState(() {
+            _admin = false;
+            _settings = false;
+          });
           _refresh();
         },
         text: nxHomeText(_zh),
@@ -860,12 +872,21 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
           },
           onToggleTheme: _toggleTheme,
           onAssist: _assist,
-          onAdmin: () => setState(() => _admin = true),
-          onSettings: () => DesktopTabPage.onAddSetting(),
+          onAdmin: () => setState(() {
+            _admin = true;
+            _settings = false;
+          }),
+          onSettings: () => setState(() {
+            _settings = true;
+            _admin = false;
+          }),
           onAdd: _addMenu,
           onHelp: NxAssist.helpEntries.value.isEmpty ? null : _helpList,
           onAccount: _account,
-          onManage: (_) => setState(() => _admin = true),
+          onManage: (_) => setState(() {
+            _admin = true;
+            _settings = false;
+          }),
         ),
       );
     });
@@ -935,4 +956,71 @@ class NxHelpBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+class _NxSettingsApiImpl extends NxSettingsApi {
+  final _NxHomePageState home;
+  _NxSettingsApiImpl(this.home);
+
+  @override
+  String option(String key) => bind.mainGetOptionSync(key: key);
+  @override
+  Future<void> setOption(String key, String value) =>
+      bind.mainSetOption(key: key, value: value);
+  @override
+  String localOption(String key) => bind.mainGetLocalOption(key: key);
+  @override
+  Future<void> setLocalOption(String key, String value) =>
+      bind.mainSetLocalOption(key: key, value: value);
+  @override
+  String userDefault(String key) => bind.mainGetUserDefaultOption(key: key);
+  @override
+  Future<void> setUserDefault(String key, String value) =>
+      bind.mainSetUserDefaultOption(key: key, value: value);
+
+  @override
+  String get myId => gFFI.serverModel.serverId.text;
+  @override
+  String get oneTimePassword => gFFI.serverModel.serverPasswd.text;
+  @override
+  String get version => home._version;
+  @override
+  ThemeMode get themeMode => MyTheme.getThemeModePreference();
+  @override
+  ({String nickname, String username, String server})? get account {
+    final u = gFFI.userModel;
+    if (!u.isLogin || home._signedOut) return null;
+    return (
+      nickname: u.displayNameOrUserName,
+      username: u.userName.value,
+      server: home._host,
+    );
+  }
+
+  @override
+  Future<void> setThemeMode(ThemeMode mode) => MyTheme.changeDarkMode(mode);
+  @override
+  Future<void> languageChanged() async {
+    nxResetLanguageCache();
+    reloadAllWindows();
+    bind.mainChangeLanguage(lang: bind.mainGetLocalOption(key: 'lang'));
+  }
+
+  @override
+  Future<bool> setPermanentPassword(String password) =>
+      bind.mainSetPermanentPasswordWithResult(password: password);
+  @override
+  Future<void> refreshOneTimePassword() => bind.mainUpdateTemporaryPassword();
+  @override
+  void editNickname() => home._accountAction('nick');
+  @override
+  void signOut() => home._accountAction('out');
+  @override
+  void signIn() => home._accountAction('in');
+  @override
+  void openAll() => DesktopTabPage.onAddSetting();
+  @override
+  void toast(String text) => showToast(text);
+  @override
+  Listenable get changes => gFFI.serverModel;
 }
