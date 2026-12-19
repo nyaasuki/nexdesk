@@ -3,7 +3,8 @@
 
 import 'home_view.dart';
 
-NxHomeText nxHomeText(bool zh) {
+/// [hasServer]: without one, devices are reached by IP, not by ID.
+NxHomeText nxHomeText(bool zh, {bool hasServer = true}) {
   String t(String c, String e) => zh ? c : e;
   return NxHomeText(
     title: t('我的设备', 'My devices'),
@@ -11,7 +12,9 @@ NxHomeText nxHomeText(bool zh) {
         ? '$on 台在线 · $off 台离线${servers > 1 ? ' · $servers 台服务器' : ''}'
         : '$on online · $off offline${servers > 1 ? ' · $servers servers' : ''}',
     recent: t('最近连接', 'Recent'),
-    searchHint: t('搜索设备或输入 ID 连接', 'Search or enter an ID'),
+    searchHint: hasServer
+        ? t('搜索设备或输入 ID 连接', 'Search or enter an ID')
+        : t('搜索设备或输入 IP 连接', 'Search or enter an IP'),
     serverFilterLabel: t('服务器', 'Server'),
     all: t('全部', 'All'),
     online: t('在线', 'Online'),
@@ -83,6 +86,11 @@ const Map<String, (String, String)> _texts = {
     'Add a server and sign in to see all your devices here'
   ),
   'group.local.add': ('添加服务器', 'Add server'),
+  'id.noserver.title': ('没有服务器，ID 连不上', 'No server, so IDs won\'t work'),
+  'id.noserver.text': (
+    '输入对方的 IP 地址（在对方首页“本机”卡片上），或者先添加服务器。',
+    'Enter their IP address (shown on their This computer card), or add a server first.'
+  ),
   'group.signin.empty': (
     '登录后显示这台服务器上的设备',
     'Sign in to see devices on this server'

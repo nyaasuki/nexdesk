@@ -200,16 +200,28 @@ Future<void> nxRegister(NxServerInfo info, String invite, String username,
   await _acceptLogin(await _decode(resp));
 }
 
-/// This computer's IPv4 addresses on local networks.
+/// Adapters that virtual machines, containers and VPNs add (VMware's VMnet,
+/// VirtualBox host-only, Hyper-V and WSL's vEthernet, Docker, Tailscale...).
+/// Matched on the adapter's name.
+final _virtualAdapter = RegExp(
+    r'vmware|vmnet|virtualbox|vbox|vethernet|hyper-v|wsl|docker|^br-|^veth|'
+    r'virbr|^bridge|tailscale|zerotier|^utun|^tun|^tap',
+    caseSensitive: false);
+
+/// This computer's IPv4 addresses on local networks, the real network's
+/// first: the first one is shown on the home page as the address to type.
 Future<List<String>> nxLanAddresses() async {
   try {
     final ifaces = await NetworkInterface.list(
         includeLoopback: false, type: InternetAddressType.IPv4);
-    return [
-      for (final i in ifaces)
-        for (final a in i.addresses)
-          if (nxIsLanHost(a.address) && !a.isLinkLocal) a.address
-    ];
+    final real = <String>[], virtual = <String>[];
+    for (final i in ifaces) {
+      for (final a in i.addresses) {
+        if (!nxIsLanHost(a.address) || a.isLinkLocal) continue;
+        (_virtualAdapter.hasMatch(i.name) ? virtual : real).add(a.address);
+      }
+    }
+    return [...real, ...virtual];
   } catch (e) {
     debugPrint('nexdesk: listing network interfaces failed: $e');
     return [];
