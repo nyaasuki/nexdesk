@@ -6,7 +6,8 @@ use hbb_common::{
     log,
 };
 use std::{
-    net::IpAddr,
+    collections::HashSet,
+    net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket},
     time::{Duration, Instant},
 };
 
@@ -77,6 +78,59 @@ pub fn lan_peers_json() -> String {
     serde_json::to_string(&peers).unwrap_or_default()
 }
 
+/// LAN discovery pings 255.255.255.255, which never crosses a NAT. A
+/// virtual machine on its host's NAT network then cannot find the computer
+/// it runs on, although that computer is right there: it is the network's
+/// gateway (Hyper-V's Default Switch; VirtualBox's 10.0.2.2 where its NAT
+/// lets the guest reach the host) or its first address (VMware's host
+/// adapter, x.x.x.1). So from each local address also ping, one by one, the
+/// network's own broadcast address, its gateway and its first address.
+/// Private networks only; nothing goes to the internet.
+#[cfg(not(target_os = "ios"))]
+pub fn send_discovery_extra(sockets: &[UdpSocket], msg: &[u8], port: u16) {
+    let interfaces = default_net::get_interfaces();
+    let mine: HashSet<Ipv4Addr> = interfaces
+        .iter()
+        .flat_map(|i| i.ipv4.iter().map(|n| n.addr))
+        .collect();
+    for socket in sockets {
+        let Ok(SocketAddr::V4(local)) = socket.local_addr() else {
+            continue;
+        };
+        for iface in &interfaces {
+            let gateway = match iface.gateway.as_ref().map(|g| g.ip_addr) {
+                Some(IpAddr::V4(v4)) => Some(v4),
+                _ => None,
+            };
+            for net in iface.ipv4.iter().filter(|n| n.addr == *local.ip()) {
+                for to in discovery_targets(net.addr, net.prefix_len, gateway) {
+                    if !mine.contains(&to) {
+                        socket.send_to(msg, SocketAddr::from((to, port))).ok();
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// See [send_discovery_extra]: broadcast address, gateway and first address
+/// of the private network `addr/prefix`.
+fn discovery_targets(addr: Ipv4Addr, prefix: u8, gateway: Option<Ipv4Addr>) -> Vec<Ipv4Addr> {
+    if !addr.is_private() || !(8..=30).contains(&prefix) {
+        return vec![];
+    }
+    let mask = u32::MAX << (32 - prefix);
+    let network = u32::from(addr) & mask;
+    let mut out = vec![
+        Ipv4Addr::from(network | !mask),
+        Ipv4Addr::from(network + 1),
+    ];
+    if let Some(g) = gateway.filter(|g| g.is_private() && !out.contains(g)) {
+        out.push(g);
+    }
+    out
+}
+
 fn rotate_hours() -> u64 {
     Config::get_option(OPTION_TEMP_PASSWORD_ROTATE_HOURS)
         .trim()
@@ -134,5 +188,34 @@ mod tests {
         for a in ["8.8.8.8", "172.32.0.1", "100.128.0.1", "2001:db8::1", "::ffff:1.2.3.4"] {
             assert!(!is_lan_addr(a.parse().unwrap()), "{a}");
         }
+    }
+
+    #[test]
+    fn discovery_reaches_a_vm_host() {
+        let ip = |s: &str| s.parse::<Ipv4Addr>().unwrap();
+        // VirtualBox NAT: the host is the gateway, 10.0.2.2.
+        assert_eq!(
+            discovery_targets(ip("10.0.2.15"), 24, Some(ip("10.0.2.2"))),
+            [ip("10.0.2.255"), ip("10.0.2.1"), ip("10.0.2.2")]
+        );
+        // VMware NAT: gateway .2, the host's adapter .1.
+        assert_eq!(
+            discovery_targets(ip("192.168.80.128"), 24, Some(ip("192.168.80.2"))),
+            [ip("192.168.80.255"), ip("192.168.80.1"), ip("192.168.80.2")]
+        );
+        // Hyper-V Default Switch: /20, gateway is the host and the first address.
+        assert_eq!(
+            discovery_targets(ip("172.29.70.5"), 20, Some(ip("172.29.64.1"))),
+            [ip("172.29.79.255"), ip("172.29.64.1")]
+        );
+        // Not private, or no room for a network: nothing extra.
+        assert!(discovery_targets(ip("8.8.8.8"), 24, None).is_empty());
+        assert!(discovery_targets(ip("100.101.102.103"), 10, None).is_empty());
+        assert!(discovery_targets(ip("192.168.1.5"), 32, None).is_empty());
+        // A public gateway is never pinged.
+        assert_eq!(
+            discovery_targets(ip("192.168.1.5"), 24, Some(ip("8.8.8.8"))),
+            [ip("192.168.1.255"), ip("192.168.1.1")]
+        );
     }
 }

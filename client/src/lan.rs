@@ -214,6 +214,9 @@ fn send_query() -> ResultType<Vec<UdpSocket>> {
     for socket in &sockets {
         allow_err!(socket.send_to(&out, maddr));
     }
+    // nexdesk: broadcasts stop at a NAT; also ask the gateway and the like.
+    #[cfg(not(target_os = "ios"))]
+    crate::nexdesk::send_discovery_extra(&sockets, &out, get_broadcast_port());
     log::info!("discover ping sent");
     Ok(sockets)
 }

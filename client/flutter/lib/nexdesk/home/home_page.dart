@@ -361,7 +361,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
         : p.hostname.isNotEmpty
             ? p.hostname
             : p.id;
-    final ip = _lanIps[p.id]?.firstOrNull;
+    final ip = _lanIp(p.id);
     return NxDevice(
       id: p.id,
       name: name,
@@ -491,13 +491,71 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
 
   // ------------------------------------------------------------ actions
 
+  /// Where a nearby device answered from. A device can answer on more than
+  /// one address (a virtual machine finds its host through the NAT gateway
+  /// and through the host's own adapter): prefer one on my own network.
+  String? _lanIp(String id) {
+    final ips = _lanIps[id];
+    if (ips == null || ips.isEmpty) return null;
+    String net(String ip) =>
+        ip.contains('.') ? ip.substring(0, ip.lastIndexOf('.')) : ip;
+    final mine = _myIps.map(net).toSet();
+    return ips.firstWhere((ip) => mine.contains(net(ip)),
+        orElse: () => ips.first);
+  }
+
   /// Without a server, a LAN device is reached by its address.
   String _target(NxDevice d) {
     if (_host.isEmpty) {
-      final ip = _lanIps[d.id]?.firstOrNull;
+      final ip = _lanIp(d.id);
       if (ip != null) return ip;
     }
     return d.id;
+  }
+
+  /// Typed into the search box and Enter. An ID is looked up on the server;
+  /// with no server, a nearby device's ID is reached at its address and any
+  /// other ID cannot be found, so say to type an IP instead.
+  void _connectTyped(String text) {
+    final id = text.replaceAll(' ', '');
+    if (id.isEmpty) return;
+    // Addresses (1.2.3.4, host:port, [v6]) and id@server need no server.
+    final address = id.contains('.') || id.contains(':') || id.contains('@');
+    if (_host.isNotEmpty || address) {
+      connect(context, id, password: _keyFor(id));
+      return;
+    }
+    final peer =
+        gFFI.lanPeersModel.peers.where((p) => p.id == id).firstOrNull;
+    if (peer != null && _lanIp(id) != null) {
+      _connect(_fromPeer(peer, lan: true));
+    } else {
+      _noServerForId();
+    }
+  }
+
+  void _noServerForId() {
+    showDialog(
+      context: context,
+      builder: (context) => NxDialog(
+        title: t('id.noserver.title'),
+        actions: [
+          NxButton(
+              label: t('common.ok'),
+              kind: NxButtonKind.outline,
+              onPressed: () => Navigator.pop(context)),
+          NxButton(
+              label: t('group.local.add'),
+              onPressed: () {
+                Navigator.pop(context);
+                _openAdd();
+              }),
+        ],
+        child: Text(t('id.noserver.text'),
+            style:
+                nxText(context, size: 14, color: NxColors.of(context).muted)),
+      ),
+    );
   }
 
   /// My own devices sign in with their device key: no password, no click.
@@ -855,7 +913,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
           });
           _refresh();
         },
-        text: nxHomeText(_zh),
+        text: nxHomeText(_zh, hasServer: _host.isNotEmpty),
         notices: widget.notices,
         on: NxHomeCallbacks(
           onConnect: (d) => _connect(d),
@@ -866,8 +924,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
             if (code != null) {
               _offerCode(code);
             } else {
-              final id = text.replaceAll(' ', '');
-              connect(context, id, password: _keyFor(id));
+              _connectTyped(text);
             }
           },
           onToggleTheme: _toggleTheme,
