@@ -1540,7 +1540,7 @@ impl Client {
             (None, false) => select_ok(direct_futures).await.map(|c| c.0),
             (None, true) => Err(anyhow!("No direct transport available")),
         };
-        let (mut conn, kcp, mut typ, mut direct) = match direct_result {
+        let (mut conn, mut kcp, mut typ, mut direct) = match direct_result {
             Ok((conn, kcp, typ, direct)) => (Ok(conn), kcp, typ, direct),
             Err(e) => (Err(e), None, "", false),
         };
@@ -1588,11 +1588,18 @@ impl Client {
         let res = Self::secure_connection(peer_id, signed_id_pk.clone(), key, &mut conn).await;
         let pk: Option<Vec<u8>> = match res {
             Ok(pk) => pk,
-            Err(e) if typ == "WebRTC" && !relay_server.is_empty() => {
+            // nexdesk: a direct TCP/UDP win can fail here too. A connect only proves something
+            // answered: a same-LAN peer behind a VM's NAT (10.0.2.15) is unreachable, yet a
+            // transparent proxy on the LAN accepts the SYN and then closes without a word.
+            Err(e) if typ != "Relay" && !relay_server.is_empty() => {
                 // WebRTC won the race but identity/DTLS binding failed; fall back to a freshly
                 // coordinated relay instead of failing the whole attempt. The guard is dropped
                 // first so the bad pc is closed promptly.
-                log::warn!("WebRTC secure handshake failed ({}), falling back to relay", e);
+                log::warn!(
+                    "{} secure handshake failed ({}), falling back to relay",
+                    typ,
+                    e
+                );
                 drop(webrtc_guard.take());
                 match Self::request_relay(
                     peer_id,
@@ -1612,6 +1619,7 @@ impl Client {
                         {
                             Ok(pk) => {
                                 conn = relay_conn;
+                                kcp = None;
                                 typ = "Relay";
                                 direct = false;
                                 pk
@@ -1625,7 +1633,8 @@ impl Client {
                     Err(relay_e) => {
                         interface.update_direct(Some(direct));
                         bail!(
-                            "WebRTC secure failed ({}); relay fallback also failed: {}",
+                            "{} secure failed ({}); relay fallback also failed: {}",
+                            typ,
                             e,
                             relay_e
                         );
