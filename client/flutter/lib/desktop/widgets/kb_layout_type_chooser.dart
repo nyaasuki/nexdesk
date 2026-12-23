@@ -5,15 +5,23 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 
 import '../../common.dart';
+import '../../nexdesk/theme.dart';
 
 typedef KBChosenCallback = Future<bool> Function(String);
 
 const double _kImageMarginVertical = 6.0;
 const double _kImageMarginHorizontal = 10.0;
-const double _kImageBoarderWidth = 4.0;
+const double _kImageBoarderWidth = 2.0;
 const double _kImagePaddingWidth = 4.0;
-const Color _kImageBorderColor = Color.fromARGB(125, 202, 247, 2);
-const double _kBorderRadius = 6.0;
+const double _kBorderRadius = 10.0;
+
+/// Draws the colourful key pictures in grey.
+const _kGrey = <double>[
+  0.21, 0.36, 0.07, 0, 70, //
+  0.21, 0.36, 0.07, 0, 70, //
+  0.21, 0.36, 0.07, 0, 70, //
+  0, 0, 0, 1, 0, //
+];
 const String _kKBLayoutTypeISO = 'ISO';
 const String _kKBLayoutTypeNotISO = 'Not ISO';
 
@@ -41,7 +49,7 @@ class _KBImage extends StatelessWidget {
           borderRadius: BorderRadius.circular(_kBorderRadius),
           border: Border.all(
             color: chosenType.value == kbLayoutType
-                ? _kImageBorderColor
+                ? NxColors.of(context).fg
                 : Colors.transparent,
             width: _kImageBoarderWidth,
           ),
@@ -52,6 +60,7 @@ class _KBImage extends StatelessWidget {
         ),
         padding: EdgeInsets.all(_kImagePaddingWidth),
         child: SvgPicture.asset(
+          colorFilter: const ColorFilter.matrix(_kGrey),
           'assets/${_kKBLayoutImageMap[kbLayoutType] ?? ""}.svg',
           width: imageWidth -
               _kImageMarginHorizontal * 2 -
@@ -211,7 +220,7 @@ showKBLayoutTypeChooser(
       content: KBLayoutTypeChooser(
           chosenType: KBLayoutType,
           width: 360,
-          height: 200,
+          height: 236,
           dividerWidth: 4.0,
           cb: (String v) async {
             await bind.setLocalKbLayoutType(kbLayoutType: v);

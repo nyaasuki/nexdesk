@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import '../nexdesk/theme.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
@@ -905,9 +906,9 @@ class FileController {
             Text(content),
             Text(
               translate("This is irreversible!"),
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Colors.red,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: NxColors.of(context).danger,
               ),
             ).paddingOnly(top: 20),
             showCheckbox

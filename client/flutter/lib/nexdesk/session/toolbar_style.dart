@@ -1,6 +1,6 @@
 // nexdesk look for the remote-control toolbar: plain icons on the page
 // colour, a grey hover, a device chip on the left and a red "断开" on the
-// right. The menus themselves stay upstream so every feature is still there.
+// right. toolbar_menu.dart draws the menus.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/models/model.dart';
@@ -17,14 +17,27 @@ Color nxToolbarIcon(BuildContext context, Color upstream) =>
         ? NxColors.of(context).danger
         : NxColors.of(context).fg;
 
-/// [custom]: the button draws its own white icon (monitor switcher), so it
-/// keeps a dark fill to stay readable.
-Color nxToolbarButtonBg(BuildContext context, bool hover, Color upstream,
-    {bool custom = false}) {
+/// The outline icon that stands in for one of upstream's toolbar SVGs.
+IconData nxToolbarGlyph(String asset) => switch (asset.split('/').last) {
+      'fullscreen.svg' => Icons.fullscreen,
+      'fullscreen_exit.svg' => Icons.fullscreen_exit,
+      'pinned.svg' => Icons.push_pin,
+      'unpinned.svg' => Icons.push_pin_outlined,
+      'actions.svg' || 'actions_mobile.svg' => Icons.bolt_outlined,
+      'display.svg' => Icons.tune,
+      'keyboard_mouse.svg' => Icons.keyboard_outlined,
+      'chat.svg' ||
+      'message_24dp_5F6368.svg' =>
+        Icons.chat_bubble_outline_rounded,
+      'voice_call.svg' => Icons.call_outlined,
+      'call_wait.svg' => Icons.phone_in_talk_outlined,
+      'rec.svg' => Icons.radio_button_checked,
+      'file_transfer.svg' => Icons.folder_outlined,
+      _ => Icons.more_horiz,
+    };
+
+Color nxToolbarButtonBg(BuildContext context, bool hover, Color upstream) {
   final c = NxColors.of(context);
-  if (custom) {
-    return hover ? const Color(0xFF3F3F46) : const Color(0xFF27272A);
-  }
   if (!hover) return Colors.transparent;
   if (upstream.value == kNxDangerMarker.value) {
     return c.danger.withOpacity(c.dark ? 0.16 : 0.08);
@@ -50,6 +63,54 @@ MenuStyle nxToolbarMenuStyle(BuildContext context) {
     shadowColor: MaterialStatePropertyAll(
         c.dark ? const Color(0x99000000) : const Color(0x3309090B)),
   );
+}
+
+/// A monitor with its number. [next]: the button that jumps to the next one.
+class NxMonitorIcon extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool next;
+  const NxMonitorIcon(this.label,
+      {super.key, this.selected = false, this.next = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = NxColors.of(context);
+    final fg = selected ? c.primaryFg : c.fg;
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+          color: selected ? c.primary : null,
+          borderRadius: BorderRadius.circular(8)),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(
+              next
+                  ? Icons.screen_rotation_alt_outlined
+                  : Icons.desktop_windows_outlined,
+              size: 20,
+              color: fg),
+          if (!next)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(label,
+                  style: nxText(context,
+                      size: 9, weight: FontWeight.w700, color: fg, height: 1)),
+            )
+          else
+            Positioned(
+              right: 1,
+              bottom: 1,
+              child: Text(label,
+                  style: nxText(context,
+                      size: 9, weight: FontWeight.w700, color: fg, height: 1)),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// "断开" in red text, used as the toolbar's close button.

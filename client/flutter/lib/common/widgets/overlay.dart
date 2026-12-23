@@ -1,4 +1,3 @@
-import 'package:auto_size_text/auto_size_text.dart';
 import 'package:debounce_throttle/debounce_throttle.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
@@ -10,6 +9,8 @@ import '../../consts.dart';
 import '../../desktop/widgets/tabbar_widget.dart';
 import '../../models/chat_model.dart';
 import '../../models/model.dart';
+import '../../nexdesk/strings.dart';
+import '../../nexdesk/theme.dart';
 import 'chat_page.dart';
 
 class DraggableChatWindow extends StatelessWidget {
@@ -67,8 +68,12 @@ class DraggableChatWindow extends StatelessWidget {
                 body: ChatPage(chatModel: chatModel),
               );
               return Container(
+                  clipBehavior: Clip.antiAlias,
+                  foregroundDecoration: BoxDecoration(
+                      border: Border.all(color: NxColors.of(context).border),
+                      borderRadius: BorderRadius.circular(12)),
                   decoration:
-                      BoxDecoration(border: Border.all(color: MyTheme.border)),
+                      BoxDecoration(borderRadius: BorderRadius.circular(12)),
                   child: child);
             });
   }
@@ -122,7 +127,7 @@ class DraggableChatWindow extends StatelessWidget {
       decoration: BoxDecoration(
           border: Border(
               bottom: BorderSide(
-                  color: Theme.of(context).hintColor.withOpacity(0.4)))),
+                  color: NxColors.of(context).border))),
       height: 38,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -132,10 +137,9 @@ class DraggableChatWindow extends StatelessWidget {
               child: Obx(() => Opacity(
                   opacity: chatModel.isWindowFocus.value ? 1.0 : 0.4,
                   child: Row(children: [
-                    Icon(Icons.chat_bubble_outline,
-                        size: 20, color: Theme.of(context).colorScheme.primary),
-                    SizedBox(width: 6),
-                    Text(translate("Chat"))
+                    Text(translate("Chat"),
+                        style: nxText(context,
+                            size: 13.5, weight: FontWeight.w600))
                   ])))),
           Padding(
               padding: EdgeInsets.all(2),
@@ -562,22 +566,21 @@ class QualityMonitor extends StatelessWidget {
   final QualityMonitorModel qualityMonitorModel;
   QualityMonitor(this.qualityMonitorModel);
 
-  Widget _row(String info, String? value, {Color? rightColor}) {
-    return Row(
-      children: [
+  Widget _row(BuildContext context, String info, String? value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(children: [
         Expanded(
-            flex: 8,
-            child: AutoSizeText(info,
-                style: TextStyle(color: Color.fromARGB(255, 210, 210, 210)),
-                textAlign: TextAlign.right,
-                maxLines: 1)),
-        Spacer(flex: 1),
-        Expanded(
-            flex: 8,
-            child: AutoSizeText(value ?? '',
-                style: TextStyle(color: rightColor ?? Colors.white),
-                maxLines: 1)),
-      ],
+          child: Text(info,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style:
+                  nxText(context, size: 12, color: const Color(0xFFA1A1AA))),
+        ),
+        const SizedBox(width: 10),
+        Text(value ?? '-',
+            style: nxText(context, size: 12, color: Colors.white, mono: true)),
+      ]),
     );
   }
 
@@ -588,26 +591,30 @@ class QualityMonitor extends StatelessWidget {
           builder: (context, qualityMonitorModel, child) => qualityMonitorModel
                   .show
               ? Container(
-                  constraints: BoxConstraints(maxWidth: 200),
-                  padding: const EdgeInsets.all(8),
-                  color: MyTheme.canvasColor.withAlpha(150),
+                  width: 190,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                      color: const Color(0xB309090B),
+                      borderRadius: BorderRadius.circular(10)),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _row("Speed", qualityMonitorModel.data.speed ?? '-'),
-                      _row("FPS", qualityMonitorModel.data.fps ?? '-'),
+                      _row(context, nxT('toolbar.info.speed'),
+                          qualityMonitorModel.data.speed),
+                      _row(context, nxT('toolbar.info.fps'),
+                          qualityMonitorModel.data.fps),
                       // let delay be 0 if fps is 0
-                      _row(
-                          "Delay",
-                          "${qualityMonitorModel.data.delay == null ? '-' : (qualityMonitorModel.data.fps ?? "").replaceAll(' ', '').replaceAll('0', '').isEmpty ? 0 : qualityMonitorModel.data.delay}ms",
-                          rightColor: Colors.green),
-                      _row("Target Bitrate",
-                          "${qualityMonitorModel.data.targetBitrate ?? '-'}kb"),
-                      _row(
-                          "Codec", qualityMonitorModel.data.codecFormat ?? '-'),
-                      _row("Chroma", qualityMonitorModel.data.chroma ?? '-'),
+                      _row(context, nxT('toolbar.info.delay'),
+                          "${qualityMonitorModel.data.delay == null ? '-' : (qualityMonitorModel.data.fps ?? "").replaceAll(' ', '').replaceAll('0', '').isEmpty ? 0 : qualityMonitorModel.data.delay} ms"),
+                      _row(context, nxT('toolbar.info.bitrate'),
+                          "${qualityMonitorModel.data.targetBitrate ?? '-'} kb"),
+                      _row(context, nxT('toolbar.info.codec'),
+                          qualityMonitorModel.data.codecFormat),
+                      _row(context, nxT('toolbar.info.chroma'),
+                          qualityMonitorModel.data.chroma),
                       if (qualityMonitorModel.webrtcTransport != null)
-                        _row("Transport",
+                        _row(context, nxT('toolbar.info.transport'),
                             qualityMonitorModel.webrtcTransport!),
                     ],
                   ),

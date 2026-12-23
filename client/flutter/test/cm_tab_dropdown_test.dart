@@ -12,7 +12,7 @@ void main() {
           key: name, label: name, closable: false, page: const SizedBox()));
     }
     await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(extensions: const [TabbarTheme.light]),
+      theme: ThemeData(extensions: [TabbarTheme.light]),
       home: Material(
         child: WindowActionPanel(
           isMainWindow: true,

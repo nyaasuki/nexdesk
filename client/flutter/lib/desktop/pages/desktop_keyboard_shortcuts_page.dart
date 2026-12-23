@@ -6,7 +6,7 @@
 //     same JSON key, same semantics).
 //   * A grouped, scrollable list of actions, each with a current binding and
 //     edit / clear icons.
-//   * An AppBar "Reset to defaults" action with a confirmation dialog.
+//   * A header with a "Reset to defaults" action with a confirmation dialog.
 //
 // All edits write back to LocalConfig under [kShortcutLocalConfigKey] in the
 // canonical {enabled, bindings:[{action,mods,key}]} shape that the Rust and
@@ -18,10 +18,10 @@
 // mobile shell at `mobile/pages/mobile_keyboard_shortcuts_page.dart`.
 
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 import '../../common.dart';
 import '../../common/widgets/keyboard_shortcuts/page_body.dart';
+import '../../nexdesk/theme.dart';
 
 class DesktopKeyboardShortcutsPage extends StatefulWidget {
   const DesktopKeyboardShortcutsPage({Key? key}) : super(key: key);
@@ -37,20 +37,35 @@ class _DesktopKeyboardShortcutsPageState
 
   @override
   Widget build(BuildContext context) {
-    final foregroundColor =
-        AppBarTheme.of(context).titleTextStyle?.color ?? Colors.white;
+    final c = NxColors.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(translate('Keyboard shortcuts')),
-        actions: [
-          TextButton.icon(
-            style: TextButton.styleFrom(foregroundColor: foregroundColor),
-            onPressed: () =>
-                _bodyKey.currentState?.resetToDefaultsWithConfirm(),
-            icon: const Icon(Icons.restore),
-            label: Text(translate('Reset to defaults')),
-          ).marginOnly(right: 12),
-        ],
+      backgroundColor: c.bg,
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(60),
+        child: Container(
+          height: 60,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.border))),
+          child: Row(children: [
+            IconButton(
+              tooltip: translate('Back'),
+              icon: Icon(Icons.arrow_back, size: 18, color: c.fg),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(translate('Keyboard shortcuts'),
+                  style: nxText(context, size: 17, weight: FontWeight.w600)),
+            ),
+            NxButton(
+              label: translate('Reset to defaults'),
+              kind: NxButtonKind.outline,
+              onPressed: () =>
+                  _bodyKey.currentState?.resetToDefaultsWithConfirm(),
+            ),
+          ]),
+        ),
       ),
       body: KeyboardShortcutsPageBody(
         key: _bodyKey,

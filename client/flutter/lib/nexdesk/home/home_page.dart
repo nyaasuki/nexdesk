@@ -8,9 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart' hide Dialog;
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
-import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
+import 'package:flutter_hbb/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -22,6 +22,7 @@ import '../menu.dart';
 import '../onboarding_page.dart';
 import '../server_api.dart';
 import '../session/session_ui.dart';
+import '../settings/more_settings.dart';
 import '../settings/settings_page.dart';
 import '../strings.dart';
 import '../theme.dart';
@@ -45,7 +46,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   // Read each build: the language can change in settings.
   bool get _zh => nxIsChinese();
   Timer? _timer;
-  Worker? _userWorker;
+  Worker? _userWorker, _connWorker;
   int _ticks = 0;
 
   String _host = '';
@@ -72,6 +73,11 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   /// Showing the server admin page instead of the devices.
   bool _admin = false;
   bool _settings = false;
+  NxSettingsSection _settingsSection = NxSettingsSection.access;
+
+  /// As upstream: while someone is connected without the right to change
+  /// settings, the settings page takes no input.
+  bool _settingsBlocked = false;
   String _version = '';
   late final _settingsApi = _NxSettingsApiImpl(this);
   String _addAddress = '';
@@ -98,6 +104,9 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
     NxAssist.session.addListener(_assistChanged);
     NxAssist.helpEntries.addListener(_changed);
     NxAssist.pending.addListener(_openPending);
+    nxOpenSettings.addListener(_openSettings);
+    _connWorker =
+        ever(stateGlobal.videoConnCount, (_) => _checkSettingsBlock());
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _openPending();
@@ -121,17 +130,38 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
   void dispose() {
     _timer?.cancel();
     _userWorker?.dispose();
+    _connWorker?.dispose();
     gFFI.recentPeersModel.removeListener(_changed);
     gFFI.lanPeersModel.removeListener(_lanChanged);
     NxAssist.session.removeListener(_assistChanged);
     NxAssist.helpEntries.removeListener(_changed);
     NxAssist.pending.removeListener(_openPending);
+    nxOpenSettings.removeListener(_openSettings);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   void _changed() {
     if (mounted) setState(() {});
+  }
+
+  void _openSettings() {
+    final section = nxOpenSettings.value;
+    if (section == null || !mounted) return;
+    nxOpenSettings.value = null;
+    setState(() {
+      _settingsSection = section;
+      _settings = true;
+      _admin = false;
+    });
+    _checkSettingsBlock();
+  }
+
+  Future<void> _checkSettingsBlock() async {
+    final blocked = stateGlobal.videoConnCount > 0 && await canBeBlocked();
+    if (mounted && blocked != _settingsBlocked) {
+      setState(() => _settingsBlocked = blocked);
+    }
   }
 
   void _assistChanged() {
@@ -525,8 +555,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
       connect(context, id, password: _keyFor(id));
       return;
     }
-    final peer =
-        gFFI.lanPeersModel.peers.where((p) => p.id == id).firstOrNull;
+    final peer = gFFI.lanPeersModel.peers.where((p) => p.id == id).firstOrNull;
     if (peer != null && _lanIp(id) != null) {
       _connect(_fromPeer(peer, lan: true));
     } else {
@@ -890,7 +919,17 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
                 },
               )
             : settings
-                ? NxSettingsPage(zh: _zh, api: _settingsApi)
+                ? preventMouseKeyBuilder(
+                    block: _settingsBlocked,
+                    child: Opacity(
+                      opacity: _settingsBlocked ? 0.5 : 1,
+                      child: NxSettingsPage(
+                          key: ValueKey(_settingsSection),
+                          zh: _zh,
+                          api: _settingsApi,
+                          initial: _settingsSection),
+                    ),
+                  )
                 : _admin
                     ? NxAdminPage(
                         key: ValueKey(_host),
@@ -933,10 +972,7 @@ class _NxHomePageState extends State<NxHomePage> with WidgetsBindingObserver {
             _admin = true;
             _settings = false;
           }),
-          onSettings: () => setState(() {
-            _settings = true;
-            _admin = false;
-          }),
+          onSettings: () => nxOpenSettings.value = NxSettingsSection.access,
           onAdd: _addMenu,
           onHelp: NxAssist.helpEntries.value.isEmpty ? null : _helpList,
           onAccount: _account,
@@ -1075,7 +1111,10 @@ class _NxSettingsApiImpl extends NxSettingsApi {
   @override
   void signIn() => home._accountAction('in');
   @override
-  void openAll() => DesktopTabPage.onAddSetting();
+  Widget more(NxSettingsSection section) =>
+      NxMoreSettings(key: ValueKey(section), section: section);
+  @override
+  bool get hasPrinting => NxMoreSettings.hasPrinting;
   @override
   void toast(String text) => showToast(text);
   @override

@@ -19,11 +19,11 @@ import 'package:scroll_pos/scroll_pos.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+import '../../nexdesk/theme.dart';
 import '../../utils/multi_window_manager.dart';
 
 const double _kTabBarHeight = kDesktopRemoteTabBarHeight;
-const double _kIconSize = 18;
-const double _kDividerIndent = 10;
+const double _kIconSize = 14;
 const double _kActionIconSize = 12;
 
 class TabInfo {
@@ -537,10 +537,7 @@ class _DesktopTabState extends State<DesktopTab>
                       showBottomDivider ? _kTabBarHeight - 1 : _kTabBarHeight,
                   child: _buildBar(),
                 ),
-                if (showBottomDivider)
-                  const Divider(
-                    height: 1,
-                  ),
+                if (showBottomDivider) const SizedBox(height: 1),
               ],
             ),
           );
@@ -893,17 +890,11 @@ Future<bool> closeConfirmDialog() async {
     }
 
     return CustomAlertDialog(
-      title: Row(children: [
-        const Icon(Icons.warning_amber_sharp,
-            color: Colors.redAccent, size: 28),
-        const SizedBox(width: 10),
-        Text(translate("Warning")),
-      ]),
+      title: Text(translate("Disconnect all devices?")),
       content: Column(
           mainAxisAlignment: MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(translate("Disconnect all devices?")),
             CheckboxListTile(
               contentPadding: const EdgeInsets.all(0),
               dense: true,
@@ -1106,6 +1097,8 @@ class _TabState extends State<_Tab> with RestorationMixin {
                   : widget.label.value,
               textAlign: TextAlign.center,
               style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
                   color: isSelected
                       ? MyTheme.tabbar(context).selectedTextColor
                       : MyTheme.tabbar(context).unSelectedTextColor),
@@ -1156,8 +1149,6 @@ class _TabState extends State<_Tab> with RestorationMixin {
   @override
   Widget build(BuildContext context) {
     bool isSelected = widget.index == widget.selected;
-    bool showDivider =
-        widget.index != widget.selected - 1 && widget.index != widget.selected;
     RxBool hover = restoreHover.value.obs;
     return Ink(
       child: InkWell(
@@ -1166,28 +1157,23 @@ class _TabState extends State<_Tab> with RestorationMixin {
           restoreHover.value = value;
         },
         onTap: () => widget.onTap(),
+        // nexdesk: the selected tab is a bordered pill instead of an underline.
         child: Container(
-            decoration: isSelected && widget.selectedBorderColor != null
-                ? BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: widget.selectedBorderColor!,
-                        width: 1,
-                      ),
-                    ),
-                  )
-                : null,
-            child: Container(
+            margin: const EdgeInsets.fromLTRB(3, 2, 0, 2),
+            decoration: BoxDecoration(
               color: isSelected
-                  ? widget.selectedTabBackgroundColor
-                  : widget.unSelectedTabBackgroundColor,
+                  ? MyTheme.tabbar(context).selectedTabBackgroundColor
+                  : null,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                  color: isSelected
+                      ? MyTheme.tabbar(context).dividerColor!
+                      : Colors.transparent),
+            ),
+            child: Container(
               child: Row(
                 children: [
                   SizedBox(
-                      // _kTabBarHeight also displays normally
-                      height: _showTabBarBottomDivider(widget.tabType)
-                          ? _kTabBarHeight - 1
-                          : _kTabBarHeight,
                       child: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
@@ -1198,15 +1184,6 @@ class _TabState extends State<_Tab> with RestorationMixin {
                                   onClose: () => widget.onClose(),
                                 )))
                           ])).paddingOnly(left: 10, right: 5),
-                  Offstage(
-                    offstage: !showDivider,
-                    child: VerticalDivider(
-                      width: 1,
-                      indent: _kDividerIndent,
-                      endIndent: _kDividerIndent,
-                      color: MyTheme.tabbar(context).dividerColor,
-                    ),
-                  )
                 ],
               ),
             )),
@@ -1422,8 +1399,9 @@ class _TabDropDownButtonState extends State<_TabDropDownButton> {
                                     onExit: (event) =>
                                         setState(() => btnHover.value = false),
                                     child: Icon(Icons.close,
+                                        size: 14,
                                         color: btnHover.value
-                                            ? Colors.red
+                                            ? NxColors.of(context).danger
                                             : null)));
                           } else {
                             return Offstage();
@@ -1469,29 +1447,29 @@ class TabbarTheme extends ThemeExtension<TabbarTheme> {
       required this.closeHoverColor,
       required this.selectedTabBackgroundColor});
 
-  static const light = TabbarTheme(
-      selectedTabIconColor: MyTheme.accent,
-      unSelectedTabIconColor: Color.fromARGB(255, 162, 203, 241),
-      selectedTextColor: Colors.black,
-      unSelectedTextColor: Color.fromARGB(255, 112, 112, 112),
-      selectedIconColor: Color.fromARGB(255, 26, 26, 26),
-      unSelectedIconColor: Color.fromARGB(255, 96, 96, 96),
-      dividerColor: Color.fromARGB(255, 238, 238, 238),
-      hoverColor: Colors.white54,
-      closeHoverColor: Colors.white,
-      selectedTabBackgroundColor: Colors.white54);
+  static final light = TabbarTheme(
+      selectedTabIconColor: NxColors.light.fg,
+      unSelectedTabIconColor: NxColors.light.muted,
+      selectedTextColor: NxColors.light.fg,
+      unSelectedTextColor: NxColors.light.muted,
+      selectedIconColor: NxColors.light.fg,
+      unSelectedIconColor: NxColors.light.muted,
+      dividerColor: NxColors.light.border,
+      hoverColor: NxColors.light.border,
+      closeHoverColor: NxColors.light.border,
+      selectedTabBackgroundColor: NxColors.light.bg);
 
-  static const dark = TabbarTheme(
-      selectedTabIconColor: MyTheme.accent,
-      unSelectedTabIconColor: Color.fromARGB(255, 30, 65, 98),
-      selectedTextColor: Colors.white,
-      unSelectedTextColor: Color.fromARGB(255, 192, 192, 192),
-      selectedIconColor: Color.fromARGB(255, 192, 192, 192),
-      unSelectedIconColor: Color.fromARGB(255, 255, 255, 255),
-      dividerColor: Color.fromARGB(255, 64, 64, 64),
-      hoverColor: Colors.black26,
-      closeHoverColor: Colors.black,
-      selectedTabBackgroundColor: Colors.black26);
+  static final dark = TabbarTheme(
+      selectedTabIconColor: NxColors.darkTheme.fg,
+      unSelectedTabIconColor: NxColors.darkTheme.muted,
+      selectedTextColor: NxColors.darkTheme.fg,
+      unSelectedTextColor: NxColors.darkTheme.muted,
+      selectedIconColor: NxColors.darkTheme.fg,
+      unSelectedIconColor: NxColors.darkTheme.muted,
+      dividerColor: NxColors.darkTheme.border,
+      hoverColor: NxColors.darkTheme.border,
+      closeHoverColor: NxColors.darkTheme.border,
+      selectedTabBackgroundColor: NxColors.darkTheme.bg);
 
   @override
   ThemeExtension<TabbarTheme> copyWith({

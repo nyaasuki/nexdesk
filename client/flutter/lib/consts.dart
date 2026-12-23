@@ -302,8 +302,7 @@ const int kDesktopDefaultDisplayHeight = 720;
 const int kMobileMaxDisplaySize = 1280;
 const int kDesktopMaxDisplaySize = 3840;
 
-const double kDesktopFileTransferRowHeight = 30.0;
-const double kDesktopFileTransferHeaderHeight = 25.0;
+const double kDesktopFileTransferRowHeight = 34.0;
 
 const double kMinFps = 5;
 const double kDefaultFps = 30;
