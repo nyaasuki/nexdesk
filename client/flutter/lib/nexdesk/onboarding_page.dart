@@ -54,6 +54,9 @@ class _NxOnboardingPageState extends State<NxOnboardingPage>
   NxServerInfo? _info;
   bool _insecureAccepted = false;
 
+  /// Goes up with every check and cancel; an answer to an older one is dropped.
+  int _check = 0;
+
   // auth
   _AuthMode _mode = _AuthMode.login;
   final _username = TextEditingController();
@@ -170,18 +173,26 @@ class _NxOnboardingPageState extends State<NxOnboardingPage>
       _info = null;
       _insecureAccepted = false;
     });
+    final check = ++_check;
+    bool current() => mounted && check == _check;
     try {
       final info = await nxProbeServer(_address.text);
+      if (!current()) return;
       setState(() => _info = info);
       if (!info.needsInsecureWarning) await _useServer();
     } on NxApiException catch (e) {
-      setState(() => _serverError = e.message);
+      if (current()) setState(() => _serverError = e.message);
     } catch (e) {
-      setState(() => _serverError = e.toString());
+      if (current()) setState(() => _serverError = e.toString());
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (current()) setState(() => _busy = false);
     }
   }
+
+  void _cancelCheck() => setState(() {
+        _check++;
+        _busy = false;
+      });
 
   Future<void> _useServer() async {
     final info = _info;
@@ -378,6 +389,13 @@ class _NxOnboardingPageState extends State<NxOnboardingPage>
         ],
         _gap(24),
         _buttons([
+          if (_busy) ...[
+            NxButton(
+                label: nxT('ob_cancel'),
+                kind: NxButtonKind.outline,
+                onPressed: _cancelCheck),
+            const SizedBox(width: 10),
+          ],
           NxButton(
               label: nxT('ob_continue'),
               loading: _busy,

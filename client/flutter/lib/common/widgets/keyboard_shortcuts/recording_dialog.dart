@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 
 import '../../../common.dart';
 import 'shortcut_utils.dart';
+import '../../../nexdesk/theme.dart';
 
 /// Result of the recording dialog.
 class RecordingResult {
@@ -304,6 +305,7 @@ class _RecordingDialogState extends State<_RecordingDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final c = NxColors.of(context);
     final hasKey = _key != null;
     final conflictId = _conflictActionId;
     final hasConflict = conflictId != null;
@@ -317,32 +319,29 @@ class _RecordingDialogState extends State<_RecordingDialog> {
       // is still captured.
       statusLine = Row(
         children: [
-          const Icon(Icons.close, size: 16, color: Colors.red),
+          Icon(Icons.close, size: 16, color: c.danger),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               translate('shortcut-key-not-supported')
                   .replaceAll('{}', _unsupportedKey!),
-              style: const TextStyle(color: Colors.red),
+              style: TextStyle(color: c.danger),
             ),
           ),
         ],
       );
     } else if (!hasKey) {
-      statusLine = Text(
-        translate('shortcut-recording-press-keys-tip'),
-        style: TextStyle(color: Theme.of(context).hintColor),
-      );
+      statusLine = const SizedBox(height: 20);
     } else if (!_hasRequiredPrefix) {
       statusLine = Row(
         children: [
-          Icon(Icons.close, size: 16, color: Colors.red),
+          Icon(Icons.close, size: 16, color: c.danger),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               translate('shortcut-must-include-modifiers')
                   .replaceAll('{}', _formatPrefix()),
-              style: const TextStyle(color: Colors.red),
+              style: TextStyle(color: c.danger),
             ),
           ),
         ],
@@ -352,12 +351,12 @@ class _RecordingDialogState extends State<_RecordingDialog> {
       statusLine = Row(
         children: [
           Icon(Icons.warning_amber_outlined,
-              size: 16, color: Colors.orange.shade700),
+              size: 16, color: c.warnText),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               '${translate('shortcut-already-bound-to')} "$otherLabel"',
-              style: TextStyle(color: Colors.orange.shade700),
+              style: TextStyle(color: c.warnText),
             ),
           ),
         ],
@@ -365,9 +364,9 @@ class _RecordingDialogState extends State<_RecordingDialog> {
     } else {
       statusLine = Row(
         children: [
-          const Icon(Icons.check, size: 16, color: Colors.green),
+          Icon(Icons.check, size: 16, color: c.okText),
           const SizedBox(width: 6),
-          Text(translate('Valid'), style: const TextStyle(color: Colors.green)),
+          Text(translate('Valid'), style: TextStyle(color: c.okText)),
         ],
       );
     }
@@ -389,26 +388,21 @@ class _RecordingDialogState extends State<_RecordingDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(translate('shortcut-recording-instruction')),
-              const SizedBox(height: 12),
               Container(
                 width: double.infinity,
                 padding:
                     const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
                 decoration: BoxDecoration(
                   border: Border.all(color: Theme.of(context).dividerColor),
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   _formatCombo(),
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: hasKey
-                        ? Theme.of(context).textTheme.titleLarge?.color
-                        : Theme.of(context).hintColor,
-                  ),
+                  style: hasKey
+                      ? nxText(context,
+                          size: 18, weight: FontWeight.w500, mono: true)
+                      : nxText(context, color: c.muted),
                 ),
               ),
               const SizedBox(height: 12),

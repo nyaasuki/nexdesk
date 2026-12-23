@@ -8,10 +8,12 @@ import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:get/get.dart';
 
-const double _kColumn1Width = 30;
-const double _kColumn4Width = 100;
-const double _kRowHeight = 60;
-const double _kTextLeftMargin = 20;
+import '../../nexdesk/session/session_ui.dart' show nxPeerName;
+import '../../nexdesk/strings.dart';
+import '../../nexdesk/theme.dart';
+
+const double _kArrowWidth = 40;
+const double _kActionWidth = 96;
 
 class _PortForward {
   int localPort;
@@ -103,20 +105,21 @@ class _PortForwardPageState extends State<PortForwardPage>
         }
       }(), builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.done) {
-          return Container(
-            decoration: BoxDecoration(
-                border: Border.all(
-                    width: 20,
-                    color: Theme.of(context).scaffoldBackgroundColor)),
+          final c = NxColors.of(context);
+          return Padding(
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 buildPrompt(context),
+                const SizedBox(height: 14),
                 Flexible(
                   child: Container(
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.background,
-                        border: Border.all(width: 1, color: MyTheme.border)),
+                        color: c.card,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: c.border)),
                     child:
                         widget.isRDP ? buildRdp(context) : buildTunnel(context),
                   ),
@@ -131,59 +134,88 @@ class _PortForwardPageState extends State<PortForwardPage>
   }
 
   buildPrompt(BuildContext context) {
-    return Obx(() => Offstage(
-          offstage: pfs.isEmpty && !widget.isRDP,
-          child: Container(
-              height: 45,
-              color: const Color(0xFF007F00),
-              child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      translate('Listening ...'),
-                      style: const TextStyle(fontSize: 16, color: Colors.white),
-                    ),
-                    Text(
-                      translate('not_close_tcp_tip'),
-                      style: const TextStyle(
-                          fontSize: 10, color: Color(0xFFDDDDDD), height: 1.2),
-                    )
-                  ])).marginOnly(bottom: 8),
-        ));
+    final c = NxColors.of(context);
+    return Obx(() {
+      final active = pfs.isNotEmpty || widget.isRDP;
+      return Row(children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+              color: active ? NxColors.ok : c.off, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 9),
+        Flexible(
+          child: Text(
+              nxT(widget.isRDP ? 'tunnel.rdpTitle' : 'tunnel.title',
+                  [nxPeerName(widget.id)]),
+              overflow: TextOverflow.ellipsis,
+              style: nxText(context, size: 15, weight: FontWeight.w600)),
+        ),
+        const SizedBox(width: 10),
+        if (active)
+          Text(nxT('tunnel.keepOpen'),
+              style: nxText(context, size: 12.5, color: c.muted)),
+      ]);
+    });
   }
 
-  buildTunnel(BuildContext context) {
-    text(String label) => Expanded(
-        child: Text(translate(label)).marginOnly(left: _kTextLeftMargin));
-
-    return Theme(
-      data: Theme.of(context).copyWith(
-        colorScheme: Theme.of(context).colorScheme,
-      ),
-      child: Obx(() => ListView.builder(
-          controller: ScrollController(),
-          itemCount: pfs.length + 2,
-          itemBuilder: ((context, index) {
-            if (index == 0) {
-              return Container(
-                height: 25,
-                color: Theme.of(context).scaffoldBackgroundColor,
-                child: Row(children: [
-                  text('Local Port'),
-                  const SizedBox(width: _kColumn1Width),
-                  text('Remote Host'),
-                  text('Remote Port'),
-                  SizedBox(
-                      width: _kColumn4Width, child: Text(translate('Action')))
-                ]),
-              );
-            } else if (index == 1) {
-              return buildTunnelAddRow(context);
-            } else {
-              return buildTunnelDataRow(context, pfs[index - 2], index - 2);
-            }
-          }))),
+  Widget _headRow(BuildContext context) {
+    final c = NxColors.of(context);
+    text(String key) => Expanded(
+        child: Text(nxT(key),
+            style: nxText(context,
+                size: 12, weight: FontWeight.w500, color: c.muted)));
+    return Container(
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      color: c.soft,
+      child: Row(children: [
+        text('tunnel.localPort'),
+        const SizedBox(width: _kArrowWidth),
+        text('tunnel.host'),
+        const SizedBox(width: 12),
+        text('tunnel.port'),
+        const SizedBox(width: _kActionWidth),
+      ]),
     );
+  }
+
+  Widget _row(BuildContext context, List<Widget> cells, {Widget? action}) {
+    final c = NxColors.of(context);
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration:
+          BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
+      child: Row(children: [
+        Expanded(child: cells[0]),
+        SizedBox(
+            width: _kArrowWidth,
+            child: Icon(Icons.arrow_forward, size: 16, color: c.muted)),
+        Expanded(child: cells[1]),
+        const SizedBox(width: 12),
+        Expanded(child: cells[2]),
+        SizedBox(
+            width: _kActionWidth,
+            child: Align(alignment: Alignment.centerRight, child: action)),
+      ]),
+    );
+  }
+
+  Widget _value(BuildContext context, String text) => Text(text,
+      overflow: TextOverflow.ellipsis,
+      style: nxText(context, size: 14, mono: true));
+
+  buildTunnel(BuildContext context) {
+    return Obx(() => ListView(
+          controller: ScrollController(),
+          children: [
+            _headRow(context),
+            buildTunnelAddRow(context),
+            for (final pf in pfs) buildTunnelDataRow(context, pf),
+          ],
+        ));
   }
 
   buildTunnelAddRow(BuildContext context) {
@@ -192,47 +224,42 @@ class _PortForwardPageState extends State<PortForwardPage>
           r'^([0-9]|[1-9]\d|[1-9]\d{2}|[1-9]\d{3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5])$'))
     ];
 
-    return Container(
-      height: _kRowHeight,
-      decoration:
-          BoxDecoration(color: Theme.of(context).colorScheme.background),
-      child: Row(children: [
+    return _row(
+      context,
+      [
         buildTunnelInputCell(context,
             controller: localPortController,
             inputFormatters: portInputFormatter),
-        const SizedBox(
-            width: _kColumn1Width, child: Icon(Icons.arrow_forward_sharp)),
         buildTunnelInputCell(context,
             controller: remoteHostController, hint: 'localhost'),
         buildTunnelInputCell(context,
             controller: remotePortController,
             inputFormatters: portInputFormatter),
-        ElevatedButton(
-          onPressed: () async {
-            int? localPort = int.tryParse(localPortController.text);
-            int? remotePort = int.tryParse(remotePortController.text);
-            if (localPort != null &&
-                remotePort != null &&
-                (remoteHostController.text.isEmpty ||
-                    remoteHostController.text.trim().isNotEmpty)) {
-              await bind.sessionAddPortForward(
-                  sessionId: _ffi.sessionId,
-                  localPort: localPort,
-                  remoteHost: remoteHostController.text.trim().isEmpty
-                      ? 'localhost'
-                      : remoteHostController.text.trim(),
-                  remotePort: remotePort);
-              localPortController.clear();
-              remoteHostController.clear();
-              remotePortController.clear();
-              refreshTunnelConfig();
-            }
-          },
-          child: Text(
-            translate('Add'),
-          ),
-        ).marginSymmetric(horizontal: 10),
-      ]),
+      ],
+      action: NxButton(
+        label: nxT('tunnel.add'),
+        height: 34,
+        onPressed: () async {
+          int? localPort = int.tryParse(localPortController.text);
+          int? remotePort = int.tryParse(remotePortController.text);
+          if (localPort != null &&
+              remotePort != null &&
+              (remoteHostController.text.isEmpty ||
+                  remoteHostController.text.trim().isNotEmpty)) {
+            await bind.sessionAddPortForward(
+                sessionId: _ffi.sessionId,
+                localPort: localPort,
+                remoteHost: remoteHostController.text.trim().isEmpty
+                    ? 'localhost'
+                    : remoteHostController.text.trim(),
+                remotePort: remotePort);
+            localPortController.clear();
+            remoteHostController.clear();
+            remotePortController.clear();
+            refreshTunnelConfig();
+          }
+        },
+      ),
     );
   }
 
@@ -240,48 +267,38 @@ class _PortForwardPageState extends State<PortForwardPage>
       {required TextEditingController controller,
       List<TextInputFormatter>? inputFormatters,
       String? hint}) {
-    return Expanded(
-      child: Padding(
-          padding: const EdgeInsets.all(10.0),
-          child: TextField(
-              controller: controller,
-              inputFormatters: inputFormatters,
-              decoration: InputDecoration(
-                hintText: hint,
-              )).workaroundFreezeLinuxMint()),
+    return SizedBox(
+      height: 34,
+      child: TextField(
+          controller: controller,
+          inputFormatters: inputFormatters,
+          style: nxText(context, size: 14, mono: true),
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            hintText: hint,
+          )).workaroundFreezeLinuxMint(),
     );
   }
 
-  Widget buildTunnelDataRow(BuildContext context, _PortForward pf, int index) {
-    text(String label) => Expanded(
-        child: Text(label, style: const TextStyle(fontSize: 20))
-            .marginOnly(left: _kTextLeftMargin));
-
-    return Container(
-      height: _kRowHeight,
-      decoration: BoxDecoration(
-          color: index % 2 == 0
-              ? MyTheme.currentThemeMode() == ThemeMode.dark
-                  ? const Color(0xFF202020)
-                  : const Color(0xFFF4F5F6)
-              : Theme.of(context).colorScheme.background),
-      child: Row(children: [
-        text(pf.localPort.toString()),
-        const SizedBox(width: _kColumn1Width),
-        text(pf.remoteHost),
-        text(pf.remotePort.toString()),
-        SizedBox(
-          width: _kColumn4Width,
-          child: IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () async {
-              await bind.sessionRemovePortForward(
-                  sessionId: _ffi.sessionId, localPort: pf.localPort);
-              refreshTunnelConfig();
-            },
-          ),
-        ),
-      ]),
+  Widget buildTunnelDataRow(BuildContext context, _PortForward pf) {
+    return _row(
+      context,
+      [
+        _value(context, pf.localPort.toString()),
+        _value(context, pf.remoteHost),
+        _value(context, pf.remotePort.toString()),
+      ],
+      action: IconButton(
+        tooltip: nxT('tunnel.remove'),
+        icon: Icon(Icons.close, size: 18, color: NxColors.of(context).muted),
+        onPressed: () async {
+          await bind.sessionRemovePortForward(
+              sessionId: _ffi.sessionId, localPort: pf.localPort);
+          refreshTunnelConfig();
+        },
+      ),
     );
   }
 
@@ -297,62 +314,20 @@ class _PortForwardPageState extends State<PortForwardPage>
   }
 
   buildRdp(BuildContext context) {
-    text1(String label) => Expanded(
-        child: Text(translate(label)).marginOnly(left: _kTextLeftMargin));
-    text2(String label) => Expanded(
-            child: Text(
-          label,
-          style: const TextStyle(fontSize: 20),
-        ).marginOnly(left: _kTextLeftMargin));
-    return Theme(
-      data: Theme.of(context)
-          .copyWith(colorScheme: Theme.of(context).colorScheme),
-      child: ListView.builder(
-          controller: ScrollController(),
-          itemCount: 2,
-          itemBuilder: ((context, index) {
-            if (index == 0) {
-              return Container(
-                height: 25,
-                color: Theme.of(context).scaffoldBackgroundColor,
-                child: Row(children: [
-                  text1('Local Port'),
-                  const SizedBox(width: _kColumn1Width),
-                  text1('Remote Host'),
-                  text1('Remote Port'),
-                ]),
-              );
-            } else {
-              return Container(
-                height: _kRowHeight,
-                decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.background),
-                child: Row(children: [
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(
-                        width: 120,
-                        child: ElevatedButton(
-                          onPressed: () =>
-                              bind.sessionNewRdp(sessionId: _ffi.sessionId),
-                          child: Text(
-                            translate('New RDP'),
-                          ),
-                        ).marginSymmetric(vertical: 10),
-                      ).marginOnly(left: 20),
-                    ),
-                  ),
-                  const SizedBox(
-                      width: _kColumn1Width,
-                      child: Icon(Icons.arrow_forward_sharp)),
-                  text2('localhost'),
-                  text2('RDP'),
-                ]),
-              );
-            }
-          })),
-    );
+    return ListView(controller: ScrollController(), children: [
+      _headRow(context),
+      _row(context, [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: NxButton(
+              label: nxT('tunnel.newRdp'),
+              height: 34,
+              onPressed: () => bind.sessionNewRdp(sessionId: _ffi.sessionId)),
+        ),
+        _value(context, 'localhost'),
+        _value(context, 'RDP'),
+      ]),
+    ]);
   }
 
   @override

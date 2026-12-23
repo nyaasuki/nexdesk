@@ -2,34 +2,28 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:extended_text/extended_text.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/desktop/widgets/dragable_divider.dart';
-import 'package:percent_indicator/percent_indicator.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_breadcrumb/flutter_breadcrumb.dart';
 import 'package:flutter_hbb/desktop/widgets/list_search_action_listener.dart';
-import 'package:flutter_hbb/desktop/widgets/menu_button.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/file_model.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:flutter_hbb/web/dummy.dart'
     if (dart.library.html) 'package:flutter_hbb/web/web_unique.dart';
 
 import '../../consts.dart';
-import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
 import '../../common.dart';
-import '../../nexdesk/session/accent.dart';
+import '../../nexdesk/session/file_pane.dart';
 import '../../nexdesk/session/file_transfer_ui.dart';
 import '../../nexdesk/session/session_ui.dart' show nxPeerName;
-import '../../nexdesk/strings.dart' show nxIsChinese;
+import '../../nexdesk/strings.dart' show nxIsChinese, nxT;
+import '../../nexdesk/theme.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
-import '../widgets/popup_menu.dart';
 
 /// status of location bar
 enum LocationStatus {
@@ -180,29 +174,33 @@ class _FileManagerPageState extends State<FileManagerPage>
                   name: nxPeerName(widget.id),
                   onOpenRemote: () => connect(context, widget.id)),
             Expanded(
-              child: Row(
-                children: [
-                  if (!isWeb)
-                    Flexible(
-                        flex: 3,
-                        child: dropArea(FileManagerView(
-                            model.localController, _ffi, _mouseFocusScope))),
-                  if (!isWeb)
-                    Obx(() => NxTransferArrows(
-                          zh: nxIsChinese(),
-                          canSend: SelectedItems.valid(
-                              model.localController.selectedItems.items),
-                          canFetch: SelectedItems.valid(
-                              model.remoteController.selectedItems.items),
-                          onSend: () => _nxSend(model.localController),
-                          onFetch: () => _nxSend(model.remoteController),
-                        )),
-                  Flexible(
-                      flex: 3,
-                      child: dropArea(FileManagerView(
-                          model.remoteController, _ffi, _mouseFocusScope))),
-                ],
-              ),
+              child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      if (!isWeb)
+                        Flexible(
+                            flex: 3,
+                            child: dropArea(FileManagerView(
+                                model.localController,
+                                _ffi,
+                                _mouseFocusScope))),
+                      if (!isWeb)
+                        Obx(() => NxTransferArrows(
+                              zh: nxIsChinese(),
+                              canSend: SelectedItems.valid(
+                                  model.localController.selectedItems.items),
+                              canFetch: SelectedItems.valid(
+                                  model.remoteController.selectedItems.items),
+                              onSend: () => _nxSend(model.localController),
+                              onFetch: () => _nxSend(model.remoteController),
+                            )),
+                      Flexible(
+                          flex: 3,
+                          child: dropArea(FileManagerView(
+                              model.remoteController, _ffi, _mouseFocusScope))),
+                    ],
+                  )),
             ),
             Obx(() => NxTransferPanel(
                   zh: nxIsChinese(),
@@ -257,209 +255,6 @@ class _FileManagerPageState extends State<FileManagerPage>
         child: fileView);
   }
 
-  Widget generateCard(Widget child) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.all(
-          Radius.circular(15.0),
-        ),
-      ),
-      child: child,
-    );
-  }
-
-  /// transfer status list
-  /// watch transfer status
-  Widget statusList() {
-    Widget getIcon(JobProgress job) {
-      final color = Theme.of(context).tabBarTheme.labelColor;
-      switch (job.type) {
-        case JobType.deleteDir:
-        case JobType.deleteFile:
-          return Icon(Icons.delete_outline, color: color);
-        default:
-          return Transform.rotate(
-            angle: isWeb
-                ? job.isRemoteToLocal
-                    ? pi / 2
-                    : pi / 2 * 3
-                : job.isRemoteToLocal
-                    ? pi
-                    : 0,
-            child: Icon(Icons.arrow_forward_ios, color: color),
-          );
-      }
-    }
-
-    statusListView(List<JobProgress> jobs) => ListView.builder(
-          controller: ScrollController(),
-          itemBuilder: (BuildContext context, int index) {
-            final item = jobs[index];
-            final status = item.getStatus();
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 5),
-              child: generateCard(
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        getIcon(item)
-                            .marginSymmetric(horizontal: 10, vertical: 12),
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Tooltip(
-                                waitDuration: Duration(milliseconds: 500),
-                                message: item.jobName,
-                                child: ExtendedText(
-                                  item.jobName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  overflowWidget: TextOverflowWidget(
-                                      child: Text("..."),
-                                      position: TextOverflowPosition.start),
-                                ),
-                              ),
-                              Tooltip(
-                                waitDuration: Duration(milliseconds: 500),
-                                message: status,
-                                child: Text(status,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: MyTheme.darkGray,
-                                    )).marginOnly(top: 6),
-                              ),
-                              Offstage(
-                                offstage: item.type != JobType.transfer ||
-                                    item.state != JobState.inProgress,
-                                child: LinearPercentIndicator(
-                                  animateFromLastPercent: true,
-                                  center: SizedBox.expand(
-                                    child: ShaderMask(
-                                      blendMode: BlendMode.srcATop,
-                                      shaderCallback: (bounds) =>
-                                          LinearGradient(
-                                        colors: [
-                                          Colors.white,
-                                          Colors.transparent,
-                                        ],
-                                        stops: [item.percent, item.percent],
-                                      ).createShader(bounds),
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text.rich(
-                                          TextSpan(
-                                            text: item.percentText,
-                                            children: [
-                                              if (item.recvJobRes)
-                                                TextSpan(
-                                                  text:
-                                                      ' ${readableFileSize(item.speed)}/s',
-                                                  style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w300,
-                                                    color: MyTheme.darkGray,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  barRadius: Radius.circular(15),
-                                  percent: item.percent,
-                                  progressColor: nxAccent(context),
-                                  backgroundColor: Theme.of(context).hoverColor,
-                                  lineHeight: kDesktopFileTransferRowHeight,
-                                ).paddingSymmetric(vertical: 8),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Offstage(
-                              offstage: item.state != JobState.paused,
-                              child: MenuButton(
-                                tooltip: translate("Resume"),
-                                onPressed: () {
-                                  jobController.resumeJob(item.id);
-                                },
-                                child: SvgPicture.asset(
-                                  "assets/refresh.svg",
-                                  colorFilter: svgColor(Colors.white),
-                                ),
-                                color: nxAccent(context),
-                                hoverColor: nxAccent80(context),
-                              ),
-                            ),
-                            MenuButton(
-                              tooltip: translate("Delete"),
-                              child: SvgPicture.asset(
-                                "assets/close.svg",
-                                colorFilter: svgColor(Colors.white),
-                              ),
-                              onPressed: () {
-                                jobController.jobTable.removeAt(index);
-                                jobController.cancelJob(item.id);
-                              },
-                              color: nxAccent(context),
-                              hoverColor: nxAccent80(context),
-                            ),
-                          ],
-                        ).marginAll(12),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-          itemCount: jobController.jobTable.length,
-        );
-
-    return PreferredSize(
-      preferredSize: const Size(200, double.infinity),
-      child: Container(
-          margin: const EdgeInsets.only(top: 16.0, bottom: 16.0, right: 16.0),
-          padding: const EdgeInsets.all(8.0),
-          child: Obx(
-            () => jobController.jobTable.isEmpty
-                ? generateCard(
-                    Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          SvgPicture.asset(
-                            "assets/transfer.svg",
-                            colorFilter: svgColor(
-                                Theme.of(context).tabBarTheme.labelColor),
-                            height: 40,
-                          ).paddingOnly(bottom: 10),
-                          Text(
-                            translate("No transfers in progress"),
-                            textAlign: TextAlign.center,
-                            textScaler: TextScaler.linear(1.20),
-                            style: TextStyle(
-                                color:
-                                    Theme.of(context).tabBarTheme.labelColor),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : statusListView(jobController.jobTable),
-          )),
-    );
-  }
-
   void handleDragDone(DropDoneDetails details, bool isLocal) {
     if (isLocal) {
       // ignore local
@@ -492,24 +287,20 @@ class FileManagerView extends StatefulWidget {
 class _FileManagerViewState extends State<FileManagerView> {
   final _locationStatus = LocationStatus.bread.obs;
   final _locationNode = FocusNode();
+  final _locationText = TextEditingController();
   final _locationBarKey = GlobalKey();
   final _searchText = "".obs;
   final _breadCrumbScroller = ScrollController();
   final _keyboardNode = FocusNode();
   final _listSearchBuffer = TimeoutStringBuffer();
-  final _nameColWidth = 0.0.obs;
-  final _modifiedColWidth = 0.0.obs;
-  final _sizeColWidth = 0.0.obs;
+  final _modifiedColWidth = 128.0.obs;
+  final _sizeColWidth = 72.0.obs;
   final _fileListScrollController = ScrollController();
-  final _globalHeaderKey = GlobalKey();
 
   /// [_lastClickTime], [_lastClickEntry] help to handle double click
   var _lastClickTime =
       DateTime.now().millisecondsSinceEpoch - bind.getDoubleClickTime() - 1000;
   Entry? _lastClickEntry;
-
-  double? _windowWidthPrev;
-  double _fileTransferMinimumWidth = 0.0;
 
   FileController get controller => widget.controller;
   bool get isLocal => widget.controller.isLocal;
@@ -528,6 +319,7 @@ class _FileManagerViewState extends State<FileManagerView> {
   void dispose() {
     _locationNode.removeListener(onLocationFocusChanged);
     _locationNode.dispose();
+    _locationText.dispose();
     _keyboardNode.dispose();
     _breadCrumbScroller.dispose();
     _fileListScrollController.dispose();
@@ -536,62 +328,37 @@ class _FileManagerViewState extends State<FileManagerView> {
 
   @override
   Widget build(BuildContext context) {
-    _handleColumnPorportions();
-    return Container(
-      margin: const EdgeInsets.all(16.0),
-      padding: const EdgeInsets.all(8.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          headTools(),
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                    child: MouseRegion(
-                  onEnter: (evt) {
-                    widget._mouseFocusScope.value = isLocal
-                        ? MouseFocusScope.local
-                        : MouseFocusScope.remote;
-                    _keyboardNode.requestFocus();
-                  },
-                  onExit: (evt) =>
-                      widget._mouseFocusScope.value = MouseFocusScope.none,
-                  child: Focus(
-                    canRequestFocus: false,
-                    skipTraversal: true,
-                    onKeyEvent: _onFileListKeyEvent,
-                    child: _buildFileList(context, _fileListScrollController),
-                  ),
-                ))
-              ],
+    return Obx(() => NxFilePane(
+          title: isLocal ? nxT('files.local') : nxPeerName(_ffi.id),
+          leading: [
+            NxPaneButton(Icons.arrow_back, translate('Back'), onTap: () {
+              selectedItems.clear();
+              controller.goBack();
+            }),
+            NxPaneButton(Icons.arrow_upward, translate('Parent directory'),
+                onTap: () {
+              selectedItems.clear();
+              controller.goToParentDirectory();
+            }),
+          ],
+          path: _pathBar(),
+          actions: _paneActions(),
+          child: MouseRegion(
+            onEnter: (evt) {
+              widget._mouseFocusScope.value =
+                  isLocal ? MouseFocusScope.local : MouseFocusScope.remote;
+              _keyboardNode.requestFocus();
+            },
+            onExit: (evt) =>
+                widget._mouseFocusScope.value = MouseFocusScope.none,
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: _onFileListKeyEvent,
+              child: _buildFileList(context, _fileListScrollController),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  void _handleColumnPorportions() {
-    final windowWidthNow = MediaQuery.of(context).size.width;
-    if (_windowWidthPrev == null) {
-      _windowWidthPrev = windowWidthNow;
-      final defaultColumnWidth = windowWidthNow * 0.115;
-      _fileTransferMinimumWidth = defaultColumnWidth / 3;
-      _nameColWidth.value = defaultColumnWidth;
-      _modifiedColWidth.value = defaultColumnWidth;
-      _sizeColWidth.value = defaultColumnWidth;
-    }
-
-    if (_windowWidthPrev != windowWidthNow) {
-      final difference = windowWidthNow / _windowWidthPrev!;
-      _windowWidthPrev = windowWidthNow;
-      _fileTransferMinimumWidth *= difference;
-      _nameColWidth.value *= difference;
-      _modifiedColWidth.value *= difference;
-      _sizeColWidth.value *= difference;
-    }
+        ));
   }
 
   void onLocationFocusChanged() {
@@ -606,535 +373,122 @@ class _FileManagerViewState extends State<FileManagerView> {
     }
   }
 
-  Widget headTools() {
-    var uploadButtonTapPosition = RelativeRect.fill;
-    RxBool isUploadFolder =
-        (bind.mainGetLocalOption(key: 'upload-folder-button') == 'Y').obs;
-    return Container(
-      child: Column(
-        children: [
-          // symbols
-          PreferredSize(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Container(
-                          width: 50,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.all(Radius.circular(8)),
-                            color: nxAccent(context),
-                          ),
-                          padding: EdgeInsets.all(8.0),
-                          child: FutureBuilder<String>(
-                              future: bind.sessionGetPlatform(
-                                  sessionId: _ffi.sessionId,
-                                  isRemote: !isLocal),
-                              builder: (context, snapshot) {
-                                if (snapshot.hasData &&
-                                    snapshot.data!.isNotEmpty) {
-                                  return getPlatformImage('${snapshot.data}');
-                                } else {
-                                  return CircularProgressIndicator(
-                                    color: Theme.of(context)
-                                        .tabBarTheme
-                                        .labelColor,
-                                  );
-                                }
-                              })),
-                      Text(isLocal
-                              ? translate("Local Computer")
-                              : translate("Remote Computer"))
-                          .marginOnly(left: 8.0)
-                    ],
-                  ),
-                  preferredSize: Size(double.infinity, 70))
-              .paddingOnly(bottom: 15),
-          // buttons
-          Row(
-            children: [
-              Row(
-                children: [
-                  MenuButton(
-                    tooltip: translate('Back'),
-                    padding: EdgeInsets.only(
-                      right: 3,
-                    ),
-                    child: RotatedBox(
-                      quarterTurns: 2,
-                      child: SvgPicture.asset(
-                        "assets/arrow.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
-                      ),
-                    ),
-                    color: Theme.of(context).cardColor,
-                    hoverColor: Theme.of(context).hoverColor,
-                    onPressed: () {
-                      selectedItems.clear();
-                      controller.goBack();
-                    },
-                  ),
-                  MenuButton(
-                    tooltip: translate('Parent directory'),
-                    child: RotatedBox(
-                      quarterTurns: 3,
-                      child: SvgPicture.asset(
-                        "assets/arrow.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
-                      ),
-                    ),
-                    color: Theme.of(context).cardColor,
-                    hoverColor: Theme.of(context).hoverColor,
-                    onPressed: () {
-                      selectedItems.clear();
-                      controller.goToParentDirectory();
-                    },
-                  ),
-                ],
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 3.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.all(
-                        Radius.circular(8.0),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 2.5),
-                      child: GestureDetector(
-                        onTap: () {
-                          _locationStatus.value =
-                              _locationStatus.value == LocationStatus.bread
-                                  ? LocationStatus.pathLocation
-                                  : LocationStatus.bread;
-                          Future.delayed(Duration.zero, () {
-                            if (_locationStatus.value ==
-                                LocationStatus.pathLocation) {
-                              _locationNode.requestFocus();
-                            }
-                          });
-                        },
-                        child: Obx(
-                          () => Container(
-                            child: Row(
-                              children: [
-                                Expanded(
-                                    child: _locationStatus.value ==
-                                            LocationStatus.bread
-                                        ? buildBread()
-                                        : buildPathLocation()),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Obx(() {
-                switch (_locationStatus.value) {
-                  case LocationStatus.bread:
-                    return MenuButton(
-                      tooltip: translate('Search'),
-                      onPressed: () {
-                        _locationStatus.value = LocationStatus.fileSearchBar;
-                        Future.delayed(
-                            Duration.zero, () => _locationNode.requestFocus());
-                      },
-                      child: SvgPicture.asset(
-                        "assets/search.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
-                      ),
-                      color: Theme.of(context).cardColor,
-                      hoverColor: Theme.of(context).hoverColor,
-                    );
-                  case LocationStatus.pathLocation:
-                    return MenuButton(
-                      onPressed: null,
-                      child: SvgPicture.asset(
-                        "assets/close.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
-                      ),
-                      color: Theme.of(context).disabledColor,
-                      hoverColor: Theme.of(context).hoverColor,
-                    );
-                  case LocationStatus.fileSearchBar:
-                    return MenuButton(
-                      tooltip: translate('Clear'),
-                      onPressed: () {
-                        onSearchText("", isLocal);
-                        _locationStatus.value = LocationStatus.bread;
-                      },
-                      child: SvgPicture.asset(
-                        "assets/close.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
-                      ),
-                      color: Theme.of(context).cardColor,
-                      hoverColor: Theme.of(context).hoverColor,
-                    );
-                }
-              }),
-              MenuButton(
-                tooltip: translate('Refresh File'),
-                padding: EdgeInsets.only(
-                  left: 3,
-                ),
-                onPressed: () {
-                  controller.refresh();
-                },
-                child: SvgPicture.asset(
-                  "assets/refresh.svg",
-                  colorFilter:
-                      svgColor(Theme.of(context).tabBarTheme.labelColor),
-                ),
-                color: Theme.of(context).cardColor,
-                hoverColor: Theme.of(context).hoverColor,
-              ),
-            ],
-          ),
-          Row(
-            textDirection: isLocal ? TextDirection.ltr : TextDirection.rtl,
-            children: [
-              Expanded(
-                child: Row(
-                  mainAxisAlignment:
-                      isLocal ? MainAxisAlignment.start : MainAxisAlignment.end,
-                  children: [
-                    MenuButton(
-                      tooltip: translate('Home'),
-                      padding: EdgeInsets.only(
-                        right: 3,
-                      ),
-                      onPressed: () {
-                        controller.goToHomeDirectory();
-                      },
-                      child: SvgPicture.asset(
-                        "assets/home.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
-                      ),
-                      color: Theme.of(context).cardColor,
-                      hoverColor: Theme.of(context).hoverColor,
-                    ),
-                    MenuButton(
-                      tooltip: translate('Create Folder'),
-                      onPressed: () {
-                        final name = TextEditingController();
-                        String? errorText;
-                        _ffi.dialogManager.show((setState, close, context) {
-                          name.addListener(() {
-                            if (errorText != null) {
-                              setState(() {
-                                errorText = null;
-                              });
-                            }
-                          });
-                          submit() {
-                            if (name.value.text.isNotEmpty) {
-                              if (!PathUtil.validName(name.value.text,
-                                  controller.options.value.isWindows)) {
-                                setState(() {
-                                  errorText = translate("Invalid folder name");
-                                });
-                                return;
-                              }
-                              controller.createDir(PathUtil.join(
-                                controller.directory.value.path,
-                                name.value.text,
-                                controller.options.value.isWindows,
-                              ));
-                              close();
-                            }
-                          }
-
-                          cancel() => close(false);
-                          return CustomAlertDialog(
-                            title: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SvgPicture.asset("assets/folder_new.svg",
-                                    colorFilter: svgColor(nxAccent(context))),
-                                Text(
-                                  translate("Create Folder"),
-                                ).paddingOnly(
-                                  left: 10,
-                                ),
-                              ],
-                            ),
-                            content: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                TextFormField(
-                                  decoration: InputDecoration(
-                                    labelText: translate(
-                                      "Please enter the folder name",
-                                    ),
-                                    errorText: errorText,
-                                  ),
-                                  controller: name,
-                                  autofocus: true,
-                                ).workaroundFreezeLinuxMint(),
-                              ],
-                            ),
-                            actions: [
-                              dialogButton(
-                                "Cancel",
-                                icon: Icon(Icons.close_rounded),
-                                onPressed: cancel,
-                                isOutline: true,
-                              ),
-                              dialogButton(
-                                "Ok",
-                                icon: Icon(Icons.done_rounded),
-                                onPressed: submit,
-                              ),
-                            ],
-                            onSubmit: submit,
-                            onCancel: cancel,
-                          );
-                        });
-                      },
-                      child: SvgPicture.asset(
-                        "assets/folder_new.svg",
-                        colorFilter:
-                            svgColor(Theme.of(context).tabBarTheme.labelColor),
-                      ),
-                      color: Theme.of(context).cardColor,
-                      hoverColor: Theme.of(context).hoverColor,
-                    ),
-                    Obx(() => MenuButton(
-                          tooltip: translate('Delete'),
-                          onPressed: SelectedItems.valid(selectedItems.items)
-                              ? () async {
-                                  await (controller
-                                      .removeAction(selectedItems));
-                                  selectedItems.clear();
-                                }
-                              : null,
-                          child: SvgPicture.asset(
-                            "assets/trash.svg",
-                            colorFilter: svgColor(
-                                Theme.of(context).tabBarTheme.labelColor),
-                          ),
-                          color: Theme.of(context).cardColor,
-                          hoverColor: Theme.of(context).hoverColor,
-                        )),
-                    menu(isLocal: isLocal),
-                  ],
-                ),
-              ),
-              if (isWeb)
-                Obx(() => ElevatedButton.icon(
-                      style: ButtonStyle(
-                        padding: MaterialStateProperty.all<EdgeInsetsGeometry>(
-                            isLocal
-                                ? EdgeInsets.only(left: 10)
-                                : EdgeInsets.only(right: 10)),
-                        backgroundColor: MaterialStateProperty.all(
-                          selectedItems.items.isEmpty
-                              ? nxAccent80(context)
-                              : nxAccent(context),
-                        ),
-                      ),
-                      onPressed: () =>
-                          {webselectFiles(is_folder: isUploadFolder.value)},
-                      label: InkWell(
-                        hoverColor: Colors.transparent,
-                        splashColor: Colors.transparent,
-                        highlightColor: Colors.transparent,
-                        focusColor: Colors.transparent,
-                        onTapDown: (e) {
-                          final x = e.globalPosition.dx;
-                          final y = e.globalPosition.dy;
-                          uploadButtonTapPosition =
-                              RelativeRect.fromLTRB(x, y, x, y);
-                        },
-                        onTap: () async {
-                          final value = await showMenu<bool>(
-                              context: context,
-                              position: uploadButtonTapPosition,
-                              items: [
-                                PopupMenuItem<bool>(
-                                  value: false,
-                                  child: Text(translate('Upload files')),
-                                ),
-                                PopupMenuItem<bool>(
-                                  value: true,
-                                  child: Text(translate('Upload folder')),
-                                ),
-                              ]);
-                          if (value != null) {
-                            isUploadFolder.value = value;
-                            bind.mainSetLocalOption(
-                                key: 'upload-folder-button',
-                                value: value ? 'Y' : '');
-                            webselectFiles(is_folder: value);
-                          }
-                        },
-                        child: Icon(Icons.arrow_drop_down),
-                      ),
-                      icon: Text(
-                        translate(isUploadFolder.isTrue
-                            ? 'Upload folder'
-                            : 'Upload files'),
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                          color: Colors.white,
-                        ),
-                      ).marginOnly(left: 8),
-                    )).marginOnly(left: 16),
-              // nexdesk: on desktop the arrows between the lists do this.
-              if (isWeb)
-              Obx(() => ElevatedButton.icon(
-                    style: ButtonStyle(
-                      padding: MaterialStateProperty.all<EdgeInsetsGeometry>(
-                          isLocal
-                              ? EdgeInsets.only(left: 10)
-                              : EdgeInsets.only(right: 10)),
-                      backgroundColor: MaterialStateProperty.all(
-                        selectedItems.items.isEmpty
-                            ? nxAccent80(context)
-                            : nxAccent(context),
-                      ),
-                    ),
-                    onPressed: SelectedItems.valid(selectedItems.items)
-                        ? () {
-                            final otherSideData =
-                                controller.getOtherSideDirectoryData();
-                            controller.sendFiles(selectedItems, otherSideData);
-                            selectedItems.clear();
-                          }
-                        : null,
-                    icon: isLocal
-                        ? Text(
-                            translate('Send'),
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                              color: selectedItems.items.isEmpty
-                                  ? Theme.of(context).brightness ==
-                                          Brightness.light
-                                      ? MyTheme.grayBg
-                                      : MyTheme.darkGray
-                                  : Colors.white,
-                            ),
-                          )
-                        : isWeb
-                            ? Offstage()
-                            : RotatedBox(
-                                quarterTurns: 2,
-                                child: SvgPicture.asset(
-                                  "assets/arrow.svg",
-                                  colorFilter: svgColor(
-                                      selectedItems.items.isEmpty
-                                          ? Theme.of(context).brightness ==
-                                                  Brightness.light
-                                              ? MyTheme.grayBg
-                                              : MyTheme.darkGray
-                                          : Colors.white),
-                                  alignment: Alignment.bottomRight,
-                                ),
-                              ),
-                    label: isLocal
-                        ? SvgPicture.asset(
-                            "assets/arrow.svg",
-                            colorFilter: svgColor(selectedItems.items.isEmpty
-                                ? Theme.of(context).brightness ==
-                                        Brightness.light
-                                    ? MyTheme.grayBg
-                                    : MyTheme.darkGray
-                                : Colors.white),
-                          )
-                        : Text(
-                            translate(isWeb ? 'Download' : 'Receive'),
-                            style: TextStyle(
-                              color: selectedItems.items.isEmpty
-                                  ? Theme.of(context).brightness ==
-                                          Brightness.light
-                                      ? MyTheme.grayBg
-                                      : MyTheme.darkGray
-                                  : Colors.white,
-                            ),
-                          ),
-                  )),
-            ],
-          ).marginOnly(top: 8.0)
-        ],
-      ),
+  Widget _pathBar() {
+    if (_locationStatus.value != LocationStatus.bread) {
+      return buildPathLocation();
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _editLocation(
+          LocationStatus.pathLocation, controller.directory.value.path),
+      child: SizedBox(height: 28, child: buildBread()),
     );
   }
 
-  Widget menu({bool isLocal = false}) {
-    var menuPos = RelativeRect.fill;
+  void _editLocation(LocationStatus status, String text) {
+    _locationText.value = TextEditingValue(
+        text: text, selection: TextSelection.collapsed(offset: text.length));
+    _locationStatus.value = status;
+    Future.delayed(Duration.zero, _locationNode.requestFocus);
+  }
 
-    final List<MenuEntryBase<String>> items = [
-      MenuEntrySwitch<String>(
-        switchType: SwitchType.scheckbox,
-        text: translate("Show Hidden Files"),
-        getter: () async {
-          return controller.options.value.showHidden;
-        },
-        setter: (bool v) async {
-          controller.toggleShowHidden();
-        },
-        padding: kDesktopMenuPadding,
-        dismissOnClicked: true,
-      ),
-      MenuEntryButton(
-          childBuilder: (style) => Text(translate("Select All"), style: style),
-          proc: () => setState(() =>
-              selectedItems.selectAll(controller.directory.value.entries)),
-          padding: kDesktopMenuPadding,
-          dismissOnClicked: true),
-      MenuEntryButton(
-          childBuilder: (style) =>
-              Text(translate("Unselect All"), style: style),
-          proc: () => selectedItems.clear(),
-          padding: kDesktopMenuPadding,
-          dismissOnClicked: true)
-    ];
+  List<Widget> _paneActions() => [
+        if (_locationStatus.value == LocationStatus.bread)
+          NxPaneButton(Icons.search, translate('Search'),
+              onTap: () => _editLocation(
+                  LocationStatus.fileSearchBar, _searchText.value))
+        else
+          NxPaneButton(Icons.close, translate('Clear'), onTap: () {
+            if (_locationStatus.value == LocationStatus.fileSearchBar) {
+              onSearchText("", isLocal);
+            }
+            _locationStatus.value = LocationStatus.bread;
+          }),
+        NxPaneButton(Icons.refresh, translate('Refresh File'),
+            onTap: controller.refresh),
+        if (SelectedItems.valid(selectedItems.items))
+          NxPaneButton(Icons.delete_outline, translate('Delete'),
+              onTap: _deleteSelected),
+        NxPaneButton(Icons.more_horiz, translate('More'), onTapDown: (d) {
+          nxShowMenu(context, d.globalPosition, [
+            NxMenuItem(nxT('files.newFolder'),
+                icon: Icons.create_new_folder_outlined, onTap: _createFolder),
+            NxMenuItem(translate('Home'),
+                icon: Icons.home_outlined, onTap: controller.goToHomeDirectory),
+            if (isWeb && isLocal) ...[
+              NxMenuItem(translate('Upload files'),
+                  icon: Icons.upload_file_outlined,
+                  onTap: () => webselectFiles(is_folder: false)),
+              NxMenuItem(translate('Upload folder'),
+                  icon: Icons.drive_folder_upload_outlined,
+                  onTap: () => webselectFiles(is_folder: true)),
+            ],
+            NxMenuItem(translate('Select All'),
+                divided: true,
+                onTap: () => selectedItems
+                    .selectAll(controller.directory.value.entries)),
+            NxMenuItem(translate('Unselect All'), onTap: selectedItems.clear),
+            NxMenuItem(translate('Show Hidden Files'),
+                divided: true,
+                checked: controller.options.value.showHidden,
+                onTap: controller.toggleShowHidden),
+          ]);
+        }),
+      ];
 
-    return Listener(
-      onPointerDown: (e) {
-        final x = e.position.dx;
-        final y = e.position.dy;
-        menuPos = RelativeRect.fromLTRB(x, y, x, y);
-      },
-      child: MenuButton(
-        tooltip: translate('More'),
-        onPressed: () => mod_menu.showMenu(
-          context: context,
-          position: menuPos,
-          items: items
-              .map(
-                (e) => e.build(
-                  context,
-                  MenuConfig(
-                      commonColor: CustomPopupMenuTheme.commonColor,
-                      height: CustomPopupMenuTheme.height,
-                      dividerHeight: CustomPopupMenuTheme.dividerHeight),
-                ),
-              )
-              .expand((i) => i)
-              .toList(),
-          elevation: 8,
-        ),
-        child: SvgPicture.asset(
-          "assets/dots.svg",
-          colorFilter: svgColor(Theme.of(context).tabBarTheme.labelColor),
-        ),
-        color: Theme.of(context).cardColor,
-        hoverColor: Theme.of(context).hoverColor,
-      ),
-    );
+  Future<void> _deleteSelected() async {
+    await controller.removeAction(selectedItems);
+    selectedItems.clear();
+  }
+
+  void _createFolder() {
+    final name = TextEditingController();
+    String? errorText;
+    _ffi.dialogManager.show((setState, close, context) {
+      name.addListener(() {
+        if (errorText != null) {
+          setState(() {
+            errorText = null;
+          });
+        }
+      });
+      submit() {
+        if (name.value.text.isNotEmpty) {
+          if (!PathUtil.validName(
+              name.value.text, controller.options.value.isWindows)) {
+            setState(() {
+              errorText = translate("Invalid folder name");
+            });
+            return;
+          }
+          controller.createDir(PathUtil.join(
+            controller.directory.value.path,
+            name.value.text,
+            controller.options.value.isWindows,
+          ));
+          close();
+        }
+      }
+
+      cancel() => close(false);
+      return CustomAlertDialog(
+        title: Text(nxT('files.newFolder')),
+        content: TextFormField(
+          decoration: InputDecoration(
+            labelText: nxT('files.folderName'),
+            errorText: errorText,
+          ),
+          controller: name,
+          autofocus: true,
+        ).workaroundFreezeLinuxMint(),
+        actions: [
+          dialogButton("Cancel", onPressed: cancel, isOutline: true),
+          dialogButton("Ok", onPressed: submit),
+        ],
+        onSubmit: submit,
+        onCancel: cancel,
+      );
+    });
   }
 
   Widget _buildFileList(
@@ -1198,10 +552,9 @@ class _FileManagerViewState extends State<FileManagerView> {
         final rows = filteredEntries.map((entry) {
           final sizeStr =
               entry.isFile ? readableFileSize(entry.size.toDouble()) : "";
-          final lastModifiedStr = entry.isDrive
-              ? " "
-              : "${entry.lastModified().toString().replaceAll(".000", "")}   ";
-          var secondaryPosition = RelativeRect.fromLTRB(0, 0, 0, 0);
+          final time = entry.lastModified().toString();
+          final lastModifiedStr =
+              entry.isDrive || time.length < 16 ? "" : time.substring(0, 16);
           onTap() {
             _keyboardNode.requestFocus();
             final items = selectedItems;
@@ -1214,181 +567,70 @@ class _FileManagerViewState extends State<FileManagerView> {
             _onSelectedChanged(items, filteredEntries, entry, isLocal);
           }
 
-          onSecondaryTap() {
+          onSecondaryTap(Offset at) {
             final items = [
+              if (!entry.isFile)
+                NxMenuItem(nxT('files.open'), onTap: () {
+                  controller.openDirectory(entry.path);
+                  selectedItems.clear();
+                }),
               if (!entry.isDrive &&
                   versionCmp(_ffi.ffiModel.pi.version, "1.3.0") >= 0)
-                mod_menu.PopupMenuItem(
-                  child: Text(translate("Rename")),
-                  height: CustomPopupMenuTheme.height,
-                  onTap: () {
-                    controller.renameAction(entry, isLocal);
-                  },
-                )
+                NxMenuItem(translate("Rename"),
+                    onTap: () => controller.renameAction(entry, isLocal)),
+              if (!entry.isDrive)
+                NxMenuItem(translate("Delete"), danger: true, onTap: () {
+                  if (!selectedItems.items.contains(entry)) {
+                    selectedItems.clear();
+                    selectedItems.add(entry);
+                  }
+                  _deleteSelected();
+                }),
             ];
-            if (items.isNotEmpty) {
-              rightClickEntry.value = entry;
-              final future = mod_menu.showMenu(
-                context: context,
-                position: secondaryPosition,
-                items: items,
-              );
-              future.then((value) {
-                rightClickEntry.value = null;
-              });
-              future.onError((error, stackTrace) {
-                rightClickEntry.value = null;
-              });
-            }
+            rightClickEntry.value = entry;
+            nxShowMenu(context, at, items)
+                .whenComplete(() => rightClickEntry.value = null);
           }
 
-          onSecondaryTapDown(details) {
-            secondaryPosition = RelativeRect.fromLTRB(
-                details.globalPosition.dx,
-                details.globalPosition.dy,
-                details.globalPosition.dx,
-                details.globalPosition.dy);
-          }
-
-          return Padding(
-            padding: EdgeInsets.symmetric(vertical: 1),
-            child: Obx(() => Container(
-                decoration: BoxDecoration(
-                  color: selectedItems.items.contains(entry)
-                      ? nxSelectedRow(context)
-                      : Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.all(
-                    Radius.circular(5.0),
-                  ),
-                  border: rightClickEntry.value == entry
-                      ? Border.all(
-                          color: nxAccent(context),
-                          width: 1.0,
-                        )
-                      : null,
-                ),
+          return (double sizeWidth, double timeWidth) => Obx(() => NxFileRow(
                 key: ValueKey(entry.name),
+                kind: entry.isDrive
+                    ? NxFileKind.drive
+                    : entry.isFile
+                        ? NxFileKind.file
+                        : NxFileKind.folder,
+                name: entry.name.nonBreaking,
+                size: sizeStr,
+                time: lastModifiedStr,
+                sizeWidth: sizeWidth,
+                timeWidth: timeWidth,
                 height: kDesktopFileTransferRowHeight,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        child: Row(
-                          children: [
-                            GestureDetector(
-                              child: Obx(
-                                () => Container(
-                                    width: _nameColWidth.value,
-                                    child: Tooltip(
-                                      waitDuration: Duration(milliseconds: 500),
-                                      message: entry.name,
-                                      child: Row(children: [
-                                        entry.isDrive
-                                            ? Image(
-                                                    image: iconHardDrive,
-                                                    fit: BoxFit.scaleDown,
-                                                    color: Theme.of(context)
-                                                        .iconTheme
-                                                        .color
-                                                        ?.withOpacity(0.7))
-                                                .paddingAll(4)
-                                            : SvgPicture.asset(
-                                                entry.isFile
-                                                    ? "assets/file.svg"
-                                                    : "assets/folder.svg",
-                                                colorFilter: svgColor(
-                                                    Theme.of(context)
-                                                        .tabBarTheme
-                                                        .labelColor),
-                                              ),
-                                        Expanded(
-                                            child: Text(entry.name.nonBreaking,
-                                                style: TextStyle(color: null),
-                                                overflow:
-                                                    TextOverflow.ellipsis))
-                                      ]),
-                                    )),
-                              ),
-                              onTap: onTap,
-                              onSecondaryTap: onSecondaryTap,
-                              onSecondaryTapDown: onSecondaryTapDown,
-                            ),
-                            SizedBox(
-                              width: 2.0,
-                            ),
-                            GestureDetector(
-                              child: Obx(
-                                () => SizedBox(
-                                  width: _modifiedColWidth.value,
-                                  child: Tooltip(
-                                      waitDuration: Duration(milliseconds: 500),
-                                      message: lastModifiedStr,
-                                      child: Text(
-                                        lastModifiedStr,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: MyTheme.darkGray,
-                                        ),
-                                      )),
-                                ),
-                              ),
-                              onTap: onTap,
-                              onSecondaryTap: onSecondaryTap,
-                              onSecondaryTapDown: onSecondaryTapDown,
-                            ),
-                            // Divider from header.
-                            SizedBox(
-                              width: 2.0,
-                            ),
-                            Expanded(
-                              // width: 100,
-                              child: GestureDetector(
-                                child: Tooltip(
-                                  waitDuration: Duration(milliseconds: 500),
-                                  message: sizeStr,
-                                  child: Text(
-                                    sizeStr,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontSize: 10, color: MyTheme.darkGray),
-                                  ),
-                                ),
-                                onTap: onTap,
-                                onSecondaryTap: onSecondaryTap,
-                                onSecondaryTapDown: onSecondaryTapDown,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ))),
-          );
+                selected: selectedItems.items.contains(entry),
+                marked: rightClickEntry.value == entry,
+                onTap: onTap,
+                onMenu: onSecondaryTap,
+              ));
         });
 
-        return Column(
-          children: [
-            // Header
-            Row(
+        return LayoutBuilder(
+          builder: (context, box) => Obx(() {
+            final w = nxFileColumns(
+                box.maxWidth, _sizeColWidth.value, _modifiedColWidth.value);
+            return Column(
               children: [
-                Expanded(child: _buildFileBrowserHeader(context)),
+                _buildFileBrowserHeader(context, w.size, w.time),
+                Expanded(
+                  child: ListView.builder(
+                    controller: scrollController,
+                    itemExtent: kDesktopFileTransferRowHeight,
+                    itemBuilder: (context, index) =>
+                        rows.elementAt(index)(w.size, w.time),
+                    itemCount: rows.length,
+                  ),
+                ),
               ],
-            ),
-            // Body
-            Expanded(
-              child: ListView.builder(
-                controller: scrollController,
-                itemExtent: kDesktopFileTransferRowHeight,
-                itemBuilder: (context, index) {
-                  return rows.elementAt(index);
-                },
-                itemCount: rows.length,
-              ),
-            ),
-          ],
+            );
+          }),
         );
       }),
     );
@@ -1567,255 +809,112 @@ class _FileManagerViewState extends State<FileManagerView> {
     return false;
   }
 
-  void _onDrag(double dx, RxDouble column1, RxDouble column2) {
-    if (column1.value + dx <= _fileTransferMinimumWidth ||
-        column2.value - dx <= _fileTransferMinimumWidth) {
-      return;
-    }
-    column1.value += dx;
-    column2.value -= dx;
-    column1.value = max(_fileTransferMinimumWidth, column1.value);
-    column2.value = max(_fileTransferMinimumWidth, column2.value);
-  }
-
-  Widget _buildFileBrowserHeader(BuildContext context) {
-    final padding = EdgeInsets.all(1.0);
-    return SizedBox(
-      key: _globalHeaderKey,
-      height: kDesktopFileTransferHeaderHeight,
-      child: Row(
-        children: [
-          Obx(
-            () => headerItemFunc(
-                _nameColWidth.value, SortBy.name, translate("Name")),
-          ),
-          DraggableDivider(
-            axis: Axis.vertical,
-            onPointerMove: (dx) =>
-                _onDrag(dx, _nameColWidth, _modifiedColWidth),
-            padding: padding,
-          ),
-          Obx(
-            () => headerItemFunc(_modifiedColWidth.value, SortBy.modified,
-                translate("Modified")),
-          ),
-          DraggableDivider(
-              axis: Axis.vertical,
-              onPointerMove: (dx) =>
-                  _onDrag(dx, _modifiedColWidth, _sizeColWidth),
-              padding: padding),
-          Expanded(
-              child: headerItemFunc(
-                  _sizeColWidth.value, SortBy.size, translate("Size")))
-        ],
-      ),
+  Widget _buildFileBrowserHeader(
+      BuildContext context, double sizeWidth, double timeWidth) {
+    final c = NxColors.of(context);
+    Widget line(void Function(double dx) onMove) => DraggableDivider(
+          axis: Axis.vertical,
+          color: c.border,
+          padding: const EdgeInsets.symmetric(
+              horizontal: (kNxFileColumnGap - 1) / 2, vertical: 9),
+          onPointerMove: onMove,
+        );
+    return Container(
+      height: kNxFileHeaderHeight,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      color: c.soft,
+      child: Row(children: [
+        _headerCell(SortBy.name, nxT('files.name')),
+        line((dx) => _sizeColWidth.value = (sizeWidth - dx).clamp(40.0, 400.0)),
+        _headerCell(SortBy.size, nxT('files.size'),
+            width: sizeWidth, right: true),
+        line((dx) {
+          _sizeColWidth.value = (sizeWidth + dx).clamp(40.0, 400.0);
+          _modifiedColWidth.value = (timeWidth - dx).clamp(40.0, 400.0);
+        }),
+        _headerCell(SortBy.modified, nxT('files.modified'), width: timeWidth),
+      ]),
     );
   }
 
-  Widget headerItemFunc(double? width, SortBy sortBy, String name) {
-    final headerTextStyle =
-        Theme.of(context).dataTableTheme.headingTextStyle ?? TextStyle();
-    return ObxValue<Rx<bool?>>(
-        (ascending) => InkWell(
-              onTap: () {
-                if (ascending.value == null) {
-                  ascending.value = true;
-                } else {
-                  ascending.value = !ascending.value!;
-                }
-                controller.changeSortStyle(sortBy,
-                    isLocal: isLocal, ascending: ascending.value!);
-              },
-              child: SizedBox(
-                width: width,
-                height: kDesktopFileTransferHeaderHeight,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        style: headerTextStyle,
-                        overflow: TextOverflow.ellipsis,
-                      ).marginOnly(left: 4),
-                    ),
-                    ascending.value != null
-                        ? Icon(
-                            ascending.value!
-                                ? Icons.keyboard_arrow_up_rounded
-                                : Icons.keyboard_arrow_down_rounded,
-                          )
-                        : SizedBox()
-                  ],
-                ),
-              ),
-            ), () {
-      if (controller.sortBy.value == sortBy) {
-        return controller.sortAscending.obs;
-      } else {
-        return Rx<bool?>(null);
-      }
-    }());
+  Widget _headerCell(SortBy sortBy, String label,
+      {double? width, bool right = false}) {
+    final active = controller.sortBy.value == sortBy;
+    return NxFileHeaderCell(
+      label: label,
+      width: width,
+      right: right,
+      ascending: active ? controller.sortAscending : null,
+      onTap: () => controller.changeSortStyle(sortBy,
+          isLocal: isLocal,
+          ascending: active ? !controller.sortAscending : true),
+    );
   }
 
   Widget buildBread() {
-    final items = getPathBreadCrumbItems(isLocal, (list) {
-      var path = "";
-      for (var item in list) {
-        path = PathUtil.join(path, item, controller.options.value.isWindows);
-      }
-      controller.openDirectory(path);
-    });
-
-    return items.isEmpty
-        ? Offstage()
-        : Row(
-            key: _locationBarKey,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-                Expanded(
-                  child: Listener(
-                    // handle mouse wheel
-                    onPointerSignal: (e) {
-                      if (e is PointerScrollEvent) {
-                        final sc = _breadCrumbScroller;
-                        final scale = isWindows ? 2 : 4;
-                        sc.jumpTo(sc.offset + e.scrollDelta.dy / scale);
-                      }
-                    },
-                    child: BreadCrumb(
-                      items: items,
-                      divider: const Icon(Icons.keyboard_arrow_right_rounded),
-                      overflow: ScrollableOverflow(
-                        controller: _breadCrumbScroller,
-                      ),
-                    ),
-                  ),
-                ),
-                ActionIcon(
-                  message: "",
-                  icon: Icons.keyboard_arrow_down_rounded,
-                  onTap: () async {
-                    final renderBox = _locationBarKey.currentContext
-                        ?.findRenderObject() as RenderBox;
-                    _locationBarKey.currentContext?.size;
-
-                    final size = renderBox.size;
-                    final offset = renderBox.localToGlobal(Offset.zero);
-
-                    final x = offset.dx;
-                    final y = offset.dy + size.height + 1;
-
-                    final isPeerWindows = controller.options.value.isWindows;
-                    final List<MenuEntryBase> menuItems = [
-                      MenuEntryButton(
-                          childBuilder: (TextStyle? style) => isPeerWindows
-                              ? buildWindowsThisPC(context, style)
-                              : Text(
-                                  '/',
-                                  style: style,
-                                ),
-                          proc: () {
-                            controller.openDirectory('/');
-                          },
-                          dismissOnClicked: true),
-                      MenuEntryDivider()
-                    ];
-                    if (isPeerWindows) {
-                      var loadingTag = "";
-                      if (!isLocal) {
-                        loadingTag = _ffi.dialogManager.showLoading("Waiting");
-                      }
-                      try {
-                        final showHidden = controller.options.value.showHidden;
-                        final fd = await controller.fileFetcher
-                            .fetchDirectory("/", isLocal, showHidden);
-                        for (var entry in fd.entries) {
-                          menuItems.add(MenuEntryButton(
-                              childBuilder: (TextStyle? style) =>
-                                  Row(children: [
-                                    Image(
-                                        image: iconHardDrive,
-                                        fit: BoxFit.scaleDown,
-                                        color: Theme.of(context)
-                                            .iconTheme
-                                            .color
-                                            ?.withOpacity(0.7)),
-                                    SizedBox(width: 10),
-                                    Text(
-                                      entry.name,
-                                      style: style,
-                                    )
-                                  ]),
-                              proc: () {
-                                controller.openDirectory('${entry.name}\\');
-                              },
-                              dismissOnClicked: true));
-                        }
-                        menuItems.add(MenuEntryDivider());
-                      } catch (e) {
-                        debugPrint("buildBread fetchDirectory err=$e");
-                      } finally {
-                        if (!isLocal) {
-                          _ffi.dialogManager.dismissByTag(loadingTag);
-                        }
-                      }
-                    }
-                    mod_menu.showMenu(
-                        context: context,
-                        position: RelativeRect.fromLTRB(x, y, x, y),
-                        elevation: 4,
-                        items: menuItems
-                            .map((e) => e.build(
-                                context,
-                                MenuConfig(
-                                    commonColor:
-                                        CustomPopupMenuTheme.commonColor,
-                                    height: CustomPopupMenuTheme.height,
-                                    dividerHeight:
-                                        CustomPopupMenuTheme.dividerHeight,
-                                    boxWidth: size.width)))
-                            .expand((i) => i)
-                            .toList());
-                  },
-                  iconSize: 20,
-                )
-              ]);
+    final path = controller.directory.value.path;
+    final isPeerWindows = controller.options.value.isWindows;
+    final atRoot = isPeerWindows && path == '/';
+    final parts =
+        atRoot ? [translate('This PC')] : PathUtil.split(path, isPeerWindows);
+    if (path.isEmpty) return const SizedBox();
+    return Row(
+      key: _locationBarKey,
+      children: [
+        Flexible(
+          child: NxPathCrumbs(
+            parts: parts,
+            controller: _breadCrumbScroller,
+            onOpen: (index) {
+              if (atRoot) {
+                controller.openDirectory('/');
+                return;
+              }
+              var target = "";
+              for (final part in parts.take(index + 1)) {
+                target = PathUtil.join(target, part, isPeerWindows);
+              }
+              controller.openDirectory(target);
+            },
+          ),
+        ),
+        NxPaneButton(Icons.keyboard_arrow_down, nxT('files.goTo'),
+            onTap: _showPlaces),
+      ],
+    );
   }
 
-  List<BreadCrumbItem> getPathBreadCrumbItems(
-      bool isLocal, void Function(List<String>) onPressed) {
-    final path = controller.directory.value.path;
-    final breadCrumbList = List<BreadCrumbItem>.empty(growable: true);
-    final isWindows = controller.options.value.isWindows;
-    if (isWindows && path == '/') {
-      breadCrumbList.add(BreadCrumbItem(
-          content: TextButton(
-                  child: buildWindowsThisPC(context),
-                  style: ButtonStyle(
-                      minimumSize: MaterialStateProperty.all(Size(0, 0))),
-                  onPressed: () => onPressed(['/']))
-              .marginSymmetric(horizontal: 4)));
-    } else {
-      final list = PathUtil.split(path, isWindows);
-      breadCrumbList.addAll(
-        list.asMap().entries.map(
-              (e) => BreadCrumbItem(
-                content: TextButton(
-                  child: Text(e.value),
-                  style: ButtonStyle(
-                    minimumSize: MaterialStateProperty.all(
-                      Size(0, 0),
-                    ),
-                  ),
-                  onPressed: () => onPressed(
-                    list.sublist(0, e.key + 1),
-                  ),
-                ).marginSymmetric(horizontal: 4),
-              ),
-            ),
-      );
+  /// The root and, on Windows, the drives.
+  Future<void> _showPlaces() async {
+    final box =
+        _locationBarKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final at = box.localToGlobal(Offset(0, box.size.height + 4));
+    final isPeerWindows = controller.options.value.isWindows;
+    final items = [
+      NxMenuItem(isPeerWindows ? translate('This PC') : '/',
+          icon: Icons.computer_outlined,
+          onTap: () => controller.openDirectory('/')),
+    ];
+    if (isPeerWindows) {
+      final loadingTag =
+          isLocal ? null : _ffi.dialogManager.showLoading("Waiting");
+      try {
+        final fd = await controller.fileFetcher
+            .fetchDirectory("/", isLocal, controller.options.value.showHidden);
+        for (final (i, entry) in fd.entries.indexed) {
+          items.add(NxMenuItem(entry.name,
+              icon: Icons.storage_outlined,
+              divided: i == 0,
+              onTap: () => controller.openDirectory('${entry.name}\\')));
+        }
+      } catch (e) {
+        debugPrint("fetch drives err=$e");
+      } finally {
+        if (loadingTag != null) _ffi.dialogManager.dismissByTag(loadingTag);
+      }
     }
-    return breadCrumbList;
+    if (mounted) await nxShowMenu(context, at, items);
   }
 
   breadCrumbScrollToEnd() {
@@ -1830,39 +929,36 @@ class _FileManagerViewState extends State<FileManagerView> {
   }
 
   Widget buildPathLocation() {
-    final text = _locationStatus.value == LocationStatus.pathLocation
-        ? controller.directory.value.path
-        : _searchText.value;
-    final textController = TextEditingController(text: text)
-      ..selection = TextSelection.collapsed(offset: text.length);
-    return Row(
-      children: [
-        SvgPicture.asset(
-          _locationStatus.value == LocationStatus.pathLocation
-              ? "assets/folder.svg"
-              : "assets/search.svg",
-          colorFilter: svgColor(Theme.of(context).tabBarTheme.labelColor),
+    final c = NxColors.of(context);
+    final none = OutlineInputBorder(
+        borderRadius: BorderRadius.circular(6),
+        borderSide: BorderSide(color: c.border));
+    return SizedBox(
+      height: 28,
+      child: TextField(
+        focusNode: _locationNode,
+        style: nxText(context, size: 12.5),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: _locationStatus.value == LocationStatus.fileSearchBar
+              ? translate('Search')
+              : null,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          border: none,
+          enabledBorder: none,
+          focusedBorder: none.copyWith(borderSide: BorderSide(color: c.fg)),
         ),
-        Expanded(
-          child: TextField(
-            focusNode: _locationNode,
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              isDense: true,
-              prefix: Padding(
-                padding: EdgeInsets.only(left: 4.0),
-              ),
-            ),
-            controller: textController,
-            onSubmitted: (path) {
-              controller.openDirectory(path);
-            },
-            onChanged: _locationStatus.value == LocationStatus.fileSearchBar
-                ? (searchText) => onSearchText(searchText, isLocal)
-                : null,
-          ).workaroundFreezeLinuxMint(),
-        )
-      ],
+        controller: _locationText,
+        onSubmitted: (path) {
+          if (_locationStatus.value == LocationStatus.pathLocation) {
+            controller.openDirectory(path);
+          }
+        },
+        onChanged: _locationStatus.value == LocationStatus.fileSearchBar
+            ? (searchText) => onSearchText(searchText, isLocal)
+            : null,
+      ).workaroundFreezeLinuxMint(),
     );
   }
 

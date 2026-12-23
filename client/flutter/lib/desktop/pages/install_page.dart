@@ -12,6 +12,10 @@ import 'package:path/path.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../../nexdesk/settings/settings_parts.dart';
+import '../../nexdesk/strings.dart';
+import '../../nexdesk/theme.dart';
+
 class InstallPage extends StatefulWidget {
   const InstallPage({Key? key}) : super(key: key);
 
@@ -48,7 +52,7 @@ class _InstallPageState extends State<InstallPage> {
       child: Container(
         child: Scaffold(
             backgroundColor: Theme.of(context).colorScheme.background,
-            body: DesktopTab(controller: tabController)),
+            body: DesktopTab(controller: tabController, showLogo: false)),
       ),
     );
   }
@@ -72,12 +76,6 @@ class _InstallPageBodyState extends State<_InstallPageBody>
   final RxBool showProgress = false.obs;
   final RxBool btnEnabled = true.obs;
   final RxBool cancelEnabled = true.obs;
-
-  // todo move to theme.
-  final buttonStyle = OutlinedButton.styleFrom(
-    textStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
-    padding: EdgeInsets.symmetric(vertical: 15, horizontal: 12),
-  );
 
   _InstallPageBodyState() {
     controller = TextEditingController(text: bind.installInstallPath());
@@ -130,170 +128,110 @@ class _InstallPageBodyState extends State<_InstallPageBody>
     windowManager.close();
   }
 
-  InkWell Option(RxBool option, {String label = ''}) {
-    return InkWell(
-      // todo mouseCursor: "SystemMouseCursors.forbidden" or no cursor on btnEnabled == false
-      borderRadius: BorderRadius.circular(6),
-      onTap: () => btnEnabled.value ? option.value = !option.value : null,
-      child: Row(
-        children: [
-          Obx(
-            () => Checkbox(
-              visualDensity: VisualDensity(horizontal: -4, vertical: -4),
-              value: option.value,
-              onChanged: (v) =>
-                  btnEnabled.value ? option.value = !option.value : null,
-            ).marginOnly(right: 8),
-          ),
-          Expanded(
-            child: Text(translate(label)),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _option(RxBool option, String label) => Obx(() => NxRow(label,
+      enabled: btnEnabled.value,
+      trailing: NxSwitch(
+          value: option.value, onChanged: (v) => option.value = v)));
 
   @override
   Widget build(BuildContext context) {
-    final double em = 13;
-    final isDarkTheme = MyTheme.currentThemeMode() == ThemeMode.dark;
+    final c = NxColors.of(context);
     return Scaffold(
-        backgroundColor: null,
-        body: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(translate('Installation'),
-                  style: Theme.of(context).textTheme.headlineMedium),
-              Table(
-                columnWidths: const {
-                  0: IntrinsicColumnWidth(),
-                  2: IntrinsicColumnWidth(),
-                },
-                defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        backgroundColor: c.bg,
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(32),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TableRow(
-                    children: [
-                      Text('${translate('Installation Path')}:')
-                          .marginOnly(right: 10),
-                      TextField(
-                        controller: controller,
-                        readOnly: true,
-                        decoration: InputDecoration(
-                          contentPadding: EdgeInsets.all(0.75 * em),
-                        ),
-                      ).workaroundFreezeLinuxMint().marginOnly(right: 10),
-                      Obx(
-                        () => OutlinedButton.icon(
-                          icon: Icon(Icons.folder_outlined, size: 16),
-                          onPressed:
-                              btnEnabled.value ? selectInstallPath : null,
-                          style: buttonStyle,
-                          label: Text(translate('Change Path')),
-                        ),
-                      ),
-                    ],
-                  ),
-                  TableRow(
-                    children: [
-                      const SizedBox.shrink(),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: controller,
-                        builder: (context, value, child) =>
-                            InstallDirectoryWarning(directoryPath: value.text),
-                      ).marginOnly(right: 10),
-                      const SizedBox.shrink(),
-                    ],
-                  ),
-                ],
-              ).marginSymmetric(vertical: 2 * em),
-              Option(startmenu, label: 'Create start menu shortcuts')
-                  .marginOnly(bottom: 7),
-              Option(desktopicon, label: 'Create desktop icon')
-                  .marginOnly(bottom: 7),
-              Option(printer, label: 'Install {$appName} Printer'),
-              Container(
-                  padding: EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: isDarkTheme
-                        ? Color.fromARGB(135, 87, 87, 90)
-                        : Colors.grey[100],
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.grey),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.info_outline_rounded, size: 32)
-                          .marginOnly(right: 16),
-                      Column(
+                  Text(nxT('install.title', [appName]),
+                      style:
+                          nxText(context, size: 22, weight: FontWeight.w600)),
+                  const SizedBox(height: 22),
+                  NxGroup(nxT('install.where'), [
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: controller,
+                      builder: (context, value, _) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(translate('agreement_tip'))
-                              .marginOnly(bottom: em),
-                          InkWell(
-                            hoverColor: Colors.transparent,
-                            onTap: () => launchUrlString(
-                                'https://rustdesk.com/privacy.html'),
-                            child: Tooltip(
-                              message: 'https://rustdesk.com/privacy.html',
-                              child: Row(children: [
-                                Icon(Icons.launch_outlined, size: 16)
-                                    .marginOnly(right: 5),
-                                Text(
-                                  translate('End-user license agreement'),
-                                  style: const TextStyle(
-                                      decoration: TextDecoration.underline),
-                                )
-                              ]),
-                            ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 10, 12, 10),
+                            child: Row(children: [
+                              Expanded(
+                                child: SelectableText(value.text,
+                                    style: nxText(context,
+                                        size: 13, mono: true)),
+                              ),
+                              const SizedBox(width: 12),
+                              Obx(() => NxButton(
+                                  label: nxT('install.change'),
+                                  kind: NxButtonKind.outline,
+                                  onPressed: btnEnabled.value
+                                      ? selectInstallPath
+                                      : null)),
+                            ]),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            child: InstallDirectoryWarning(
+                                directoryPath: value.text),
                           ),
                         ],
-                      )
+                      ),
+                    ),
+                  ]),
+                  NxGroup(nxT('install.options'), [
+                    _option(startmenu, nxT('install.startMenu')),
+                    _option(desktopicon, nxT('install.desktop')),
+                    _option(printer, nxT('install.printer', [appName])),
+                  ]),
+                  // NOT use Offstage to wrap LinearProgressIndicator
+                  Obx(() => SizedBox(
+                      height: 4,
+                      child: showProgress.value
+                          ? const LinearProgressIndicator()
+                          : null)),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(4),
+                            onTap: () => launchUrlString(
+                                'https://github.com/nyaasuki/nexdesk/blob/main/LICENSE'),
+                            child: Text(nxT('install.license'),
+                                style: nxText(context,
+                                    size: 12.5, color: c.muted)),
+                          ),
+                        ),
+                      ),
+                      Obx(() => NxButton(
+                          label: translate('Cancel'),
+                          kind: NxButtonKind.outline,
+                          onPressed: cancelEnabled.value
+                              ? () => windowManager.close()
+                              : null)),
+                      if (!bind.installShowRunWithoutInstall())
+                        Obx(() => NxButton(
+                            label: nxT('install.run'),
+                            kind: NxButtonKind.outline,
+                            onPressed: btnEnabled.value
+                                ? () => bind.installRunWithoutInstall()
+                                : null)).marginOnly(left: 10),
+                      const SizedBox(width: 10),
+                      Obx(() => NxButton(
+                          label: nxT('install.go'),
+                          onPressed: btnEnabled.value ? install : null)),
                     ],
-                  )).marginSymmetric(vertical: 2 * em),
-              Row(
-                children: [
-                  Expanded(
-                    // NOT use Offstage to wrap LinearProgressIndicator
-                    child: Obx(() => showProgress.value
-                        ? LinearProgressIndicator().marginOnly(right: 10)
-                        : Offstage()),
-                  ),
-                  Obx(
-                    () => OutlinedButton.icon(
-                      icon: Icon(Icons.close_rounded, size: 16),
-                      label: Text(translate('Cancel')),
-                      onPressed: cancelEnabled.value
-                          ? () => windowManager.close()
-                          : null,
-                      style: buttonStyle,
-                    ).marginOnly(right: 10),
-                  ),
-                  Obx(
-                    () => ElevatedButton.icon(
-                      icon: Icon(Icons.done_rounded, size: 16),
-                      label: Text(translate('Accept and Install')),
-                      onPressed: btnEnabled.value ? install : null,
-                      style: buttonStyle,
-                    ),
-                  ),
-                  Offstage(
-                    offstage: bind.installShowRunWithoutInstall(),
-                    child: Obx(
-                      () => OutlinedButton.icon(
-                        icon: Icon(Icons.screen_share_outlined, size: 16),
-                        label: Text(translate('Run without install')),
-                        onPressed: btnEnabled.value
-                            ? () => bind.installRunWithoutInstall()
-                            : null,
-                        style: buttonStyle,
-                      ).marginOnly(left: 10),
-                    ),
                   ),
                 ],
-              )
-            ],
-          ).paddingSymmetric(horizontal: 4 * em, vertical: 3 * em),
+              ),
+            ),
+          ),
         ));
   }
 

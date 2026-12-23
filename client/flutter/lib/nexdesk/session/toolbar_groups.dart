@@ -38,6 +38,12 @@ bool nxIsActionToggle(TToggleMenu e) {
       ].any((k) => translate(k) == l);
 }
 
+/// Upstream display toggles that go under 画面 › 更多画面设置.
+bool nxIsMoreDisplay(TToggleMenu e) {
+  final l = _label(e.child);
+  return l == translate('Zoom cursor') || l == translate('True color (4:4:4)');
+}
+
 /// Drops dividers at the start and end and doubled ones in the middle,
 /// left behind when entries move to another menu.
 List<TTextMenu> nxTrimDividers(List<TTextMenu> v) {

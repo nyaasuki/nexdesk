@@ -1,12 +1,13 @@
-// nexdesk settings: the handful of options people change, grouped the way
-// they think about them. Everything else stays reachable through
-// "All settings" (the upstream page).
+// nexdesk settings: the options people change come first in each section; the
+// rest of upstream's options follow in more groups (more_settings.dart).
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../menu.dart';
 import '../theme.dart';
+import 'settings_parts.dart';
+
+export 'settings_parts.dart' show NxSwitch;
 
 /// What the page reads and changes. Passed in so the page can be rendered
 /// without the Rust core.
@@ -21,6 +22,7 @@ abstract class NxSettingsApi {
   String get myId;
   String get oneTimePassword;
   String get version;
+  bool get hasPrinting;
   ThemeMode get themeMode;
 
   /// Null when signed out.
@@ -33,7 +35,9 @@ abstract class NxSettingsApi {
   void editNickname();
   void signOut();
   void signIn();
-  void openAll();
+
+  /// The less common options of a section, shown under the main ones.
+  Widget more(NxSettingsSection section);
   void toast(String text);
 
   /// Fires when the ID or one-time password changes.
@@ -54,6 +58,7 @@ const Map<String, (String, String)> _text = {
   'nav.access': ('访问本机', 'This computer'),
   'nav.view': ('远程画面', 'Remote screen'),
   'nav.network': ('网络', 'Network'),
+  'nav.print': ('打印', 'Printing'),
   'nav.account': ('账户', 'Account'),
   'nav.about': ('关于', 'About'),
   'lang': ('语言', 'Language'),
@@ -82,21 +87,17 @@ const Map<String, (String, String)> _text = {
   'otp.every': ('每 {} 小时', 'Every {} h'),
   'otp.never': ('不按时间换', 'Not on a timer'),
   'otp.new': ('换一个', 'New one'),
+  'conn': ('连接方式', 'How others connect'),
   'direct': ('局域网直连', 'Direct on local network'),
   'direct.note': (
     '同一个网络里的设备不经过服务器',
     'Devices on the same network skip the server'
   ),
-  'more': ('全部设置', 'All settings'),
-  'more.note': (
-    '代理、中继、录屏、权限等不常用的设置',
-    'Proxy, relay, recording, permissions and more'
-  ),
-  'open': ('打开', 'Open'),
   'quality': ('默认画质', 'Default quality'),
   'quality.auto': ('自动', 'Auto'),
   'quality.clear': ('清晰', 'Clear'),
   'quality.smooth': ('流畅', 'Smooth'),
+  'quality.custom': ('自定义', 'Custom'),
   'cursor': ('显示对方的鼠标', 'Show their cursor'),
   'sound': ('播放对方的声音', 'Play their sound'),
   'acct.none': ('还没有登录', 'Not signed in'),
@@ -113,19 +114,28 @@ const Map<String, (String, String)> _text = {
   'cancel': ('取消', 'Cancel'),
 };
 
-enum _Section { general, access, view, network, account, about }
+enum NxSettingsSection { general, access, view, network, print, account, about }
+
+/// Set to open the settings page at a section from anywhere in the main
+/// window; the home page listens and clears it.
+final nxOpenSettings = ValueNotifier<NxSettingsSection?>(null);
 
 class NxSettingsPage extends StatefulWidget {
   final bool zh;
   final NxSettingsApi api;
-  const NxSettingsPage({super.key, required this.zh, required this.api});
+  final NxSettingsSection initial;
+  const NxSettingsPage(
+      {super.key,
+      required this.zh,
+      required this.api,
+      this.initial = NxSettingsSection.access});
 
   @override
   State<NxSettingsPage> createState() => _NxSettingsPageState();
 }
 
 class _NxSettingsPageState extends State<NxSettingsPage> {
-  _Section _section = _Section.access;
+  late NxSettingsSection _section = widget.initial;
 
   NxSettingsApi get api => widget.api;
   String t(String key, [List<Object> args = const []]) {
@@ -157,12 +167,18 @@ class _NxSettingsPageState extends State<NxSettingsPage> {
   Widget build(BuildContext context) {
     final c = NxColors.of(context);
     final nav = [
-      (_Section.general, Icons.tune_rounded, t('nav.general')),
-      (_Section.access, Icons.lock_outline_rounded, t('nav.access')),
-      (_Section.view, Icons.desktop_windows_outlined, t('nav.view')),
-      (_Section.network, Icons.public_rounded, t('nav.network')),
-      (_Section.account, Icons.person_outline_rounded, t('nav.account')),
-      (_Section.about, Icons.info_outline_rounded, t('nav.about')),
+      (NxSettingsSection.general, Icons.tune_rounded, t('nav.general')),
+      (NxSettingsSection.access, Icons.lock_outline_rounded, t('nav.access')),
+      (NxSettingsSection.view, Icons.desktop_windows_outlined, t('nav.view')),
+      (NxSettingsSection.network, Icons.public_rounded, t('nav.network')),
+      if (api.hasPrinting)
+        (NxSettingsSection.print, Icons.print_outlined, t('nav.print')),
+      (
+        NxSettingsSection.account,
+        Icons.person_outline_rounded,
+        t('nav.account')
+      ),
+      (NxSettingsSection.about, Icons.info_outline_rounded, t('nav.about')),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(40, 24, 40, 0),
@@ -197,8 +213,12 @@ class _NxSettingsPageState extends State<NxSettingsPage> {
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 640),
                       child: ListView(
+                        key: ValueKey(_section),
                         padding: const EdgeInsets.only(bottom: 120),
-                        children: _content(context, c),
+                        children: [
+                          ..._content(context, c),
+                          api.more(_section),
+                        ],
                       ),
                     ),
                   ),
@@ -213,7 +233,7 @@ class _NxSettingsPageState extends State<NxSettingsPage> {
 
   List<Widget> _content(BuildContext context, NxColors c) {
     switch (_section) {
-      case _Section.general:
+      case NxSettingsSection.general:
         final lang = api.localOption(_kLang);
         final langLabel = lang.startsWith('zh')
             ? '中文'
@@ -260,7 +280,7 @@ class _NxSettingsPageState extends State<NxSettingsPage> {
             ),
           ]),
         ];
-      case _Section.access:
+      case NxSettingsSection.access:
         final hours = int.tryParse(api.option(_kRotate).trim()) ?? 2;
         return [
           _group(t('nav.access'), [
@@ -316,14 +336,22 @@ class _NxSettingsPageState extends State<NxSettingsPage> {
               ]),
             ),
           ]),
+          _group(t('conn'), [
+            _row(t('direct'),
+                note: t('direct.note'),
+                trailing: _switch(api.option(_kDirect) == 'Y',
+                    (v) => _set(_kDirect, v ? 'Y' : ''))),
+          ]),
         ];
-      case _Section.view:
+      case NxSettingsSection.view:
         final q = api.userDefault(_kQuality);
         final qLabel = q == 'best'
             ? t('quality.clear')
             : q == 'low'
                 ? t('quality.smooth')
-                : t('quality.auto');
+                : q == 'custom'
+                    ? t('quality.custom')
+                    : t('quality.auto');
         return [
           _group(t('nav.view'), [
             _row(
@@ -334,6 +362,7 @@ class _NxSettingsPageState extends State<NxSettingsPage> {
                   ('balanced', t('quality.auto')),
                   ('best', t('quality.clear')),
                   ('low', t('quality.smooth')),
+                  ('custom', t('quality.custom')),
                 ],
                 onPick: (v) => _setDefault(_kQuality, v),
               ),
@@ -346,23 +375,10 @@ class _NxSettingsPageState extends State<NxSettingsPage> {
                     (v) => _setDefault(_kMute, v ? '' : 'Y'))),
           ]),
         ];
-      case _Section.network:
-        return [
-          _group(t('nav.network'), [
-            _row(t('direct'),
-                note: t('direct.note'),
-                trailing: _switch(api.option(_kDirect) == 'Y',
-                    (v) => _set(_kDirect, v ? 'Y' : ''))),
-            _row(t('more'),
-                note: t('more.note'),
-                trailing: NxButton(
-                    label: t('open'),
-                    kind: NxButtonKind.outline,
-                    height: 34,
-                    onPressed: api.openAll)),
-          ]),
-        ];
-      case _Section.account:
+      case NxSettingsSection.network:
+      case NxSettingsSection.print:
+        return [];
+      case NxSettingsSection.account:
         final a = api.account;
         if (a == null) {
           return [
@@ -399,7 +415,7 @@ class _NxSettingsPageState extends State<NxSettingsPage> {
                     onPressed: api.signOut)),
           ]),
         ];
-      case _Section.about:
+      case NxSettingsSection.about:
         return [
           _group(t('nav.about'), [
             _row(t('about.version'),
@@ -408,13 +424,6 @@ class _NxSettingsPageState extends State<NxSettingsPage> {
             _row(t('about.license'),
                 trailing: Text(t('about.based'),
                     style: nxText(context, color: c.muted))),
-            _row(t('more'),
-                note: t('more.note'),
-                trailing: NxButton(
-                    label: t('open'),
-                    kind: NxButtonKind.outline,
-                    height: 34,
-                    onPressed: api.openAll)),
           ]),
         ];
     }
@@ -462,121 +471,23 @@ class _NxSettingsPageState extends State<NxSettingsPage> {
 
   // ---------------------------------------------------------------- parts
 
-  Widget _group(String title, List<Widget> rows) {
-    final c = NxColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title,
-              style: nxText(context, size: 15, weight: FontWeight.w600)),
-          const SizedBox(height: 10),
-          Container(
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: c.border),
-            ),
-            child: Column(
-              children: [
-                for (var i = 0; i < rows.length; i++) ...[
-                  if (i > 0) Container(height: 1, color: c.border),
-                  rows[i],
-                ]
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _group(String title, List<Widget> rows) => NxGroup(title, rows);
 
-  Widget _row(String title, {String? note, required Widget trailing}) {
-    final c = NxColors.of(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 56),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (title.isNotEmpty)
-                    Text(title,
-                        style: nxText(context, weight: FontWeight.w500)),
-                  if (note != null) ...[
-                    const SizedBox(height: 3),
-                    Text(note,
-                        style: nxText(context, size: 13, color: c.muted)),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(width: 16),
-            trailing,
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _row(String title, {String? note, required Widget trailing}) =>
+      NxRow(title, note: note, trailing: trailing);
 
   Widget _switch(bool on, ValueChanged<bool> onChanged) =>
       NxSwitch(value: on, onChanged: onChanged);
 
-  Widget _iconButton(IconData icon, String tip, VoidCallback onTap) {
-    final c = NxColors.of(context);
-    return Tooltip(
-      message: tip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: SizedBox(
-            width: 34, height: 34, child: Icon(icon, size: 16, color: c.muted)),
-      ),
-    );
-  }
+  Widget _iconButton(IconData icon, String tip, VoidCallback onTap) =>
+      NxIconButton(icon, tip, onTap);
 
   Widget _pick<T>({
     required String label,
     required List<(T, String)> items,
     required ValueChanged<T> onPick,
-  }) {
-    final c = NxColors.of(context);
-    return Builder(builder: (ctx) {
-      return InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () async {
-          final box = ctx.findRenderObject() as RenderBox?;
-          if (box == null) return;
-          final at =
-              box.localToGlobal(Offset(box.size.width / 2, box.size.height));
-          final v = await nxShowMenu<T>(ctx,
-              anchor: at,
-              items: [for (final i in items) NxMenuItem(i.$1, i.$2)]);
-          if (v != null) onPick(v);
-        },
-        child: Container(
-          height: 34,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: c.border),
-            color: c.bg,
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(label,
-                style: nxText(context, size: 13.5, weight: FontWeight.w500)),
-            const SizedBox(width: 6),
-            Icon(Icons.expand_more_rounded, size: 16, color: c.muted),
-          ]),
-        ),
-      );
-    });
-  }
+  }) =>
+      NxPick<T>(label: label, items: items, onPick: onPick);
 }
 
 class _NavItem extends StatefulWidget {
@@ -624,58 +535,6 @@ class _NavItemState extends State<_NavItem> {
                     weight: on ? FontWeight.w600 : FontWeight.w500,
                     color: on ? c.fg : c.muted)),
           ]),
-        ),
-      ),
-    );
-  }
-}
-
-/// shadcn switch: 36×20 pill, primary when on.
-class NxSwitch extends StatelessWidget {
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-  const NxSwitch({super.key, required this.value, this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = NxColors.of(context);
-    return Semantics(
-      toggled: value,
-      child: MouseRegion(
-        cursor: onChanged == null
-            ? SystemMouseCursors.basic
-            : SystemMouseCursors.click,
-        child: GestureDetector(
-          onTap: onChanged == null ? null : () => onChanged!(!value),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            width: 36,
-            height: 20,
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: value ? c.primary : c.border,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: AnimatedAlign(
-              duration: const Duration(milliseconds: 150),
-              curve: Curves.easeOut,
-              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-              child: Container(
-                width: 16,
-                height: 16,
-                decoration: BoxDecoration(
-                  color: value ? c.primaryFg : Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: const [
-                    BoxShadow(
-                        color: Color(0x33000000),
-                        blurRadius: 2,
-                        offset: Offset(0, 1))
-                  ],
-                ),
-              ),
-            ),
-          ),
         ),
       ),
     );

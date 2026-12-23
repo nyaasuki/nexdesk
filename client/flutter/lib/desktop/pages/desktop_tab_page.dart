@@ -11,6 +11,8 @@ import 'package:window_manager/window_manager.dart';
 // import 'package:flutter/services.dart';
 
 import '../../common/shared_state.dart';
+import '../../nexdesk/settings/settings_page.dart';
+import '../../nexdesk/theme.dart';
 
 class DesktopTabPage extends StatefulWidget {
   const DesktopTabPage({Key? key}) : super(key: key);
@@ -20,20 +22,16 @@ class DesktopTabPage extends StatefulWidget {
 
   static void onAddSetting(
       {SettingsTabKey initialPage = SettingsTabKey.general}) {
-    try {
-      DesktopTabController tabController = Get.find<DesktopTabController>();
-      tabController.add(TabInfo(
-          key: kTabLabelSettingPage,
-          label: kTabLabelSettingPage,
-          selectedIcon: Icons.build_sharp,
-          unselectedIcon: Icons.build_outlined,
-          page: DesktopSettingPage(
-            key: const ValueKey(kTabLabelSettingPage),
-            initialTabkey: initialPage,
-          )));
-    } catch (e) {
-      debugPrintStack(label: '$e');
-    }
+    // nexdesk: settings are a page of the home window, not a tab of their own.
+    nxOpenSettings.value = switch (initialPage) {
+      SettingsTabKey.general => NxSettingsSection.general,
+      SettingsTabKey.safety => NxSettingsSection.access,
+      SettingsTabKey.network => NxSettingsSection.network,
+      SettingsTabKey.display => NxSettingsSection.view,
+      SettingsTabKey.account => NxSettingsSection.account,
+      SettingsTabKey.printer => NxSettingsSection.print,
+      SettingsTabKey.about => NxSettingsSection.about,
+    };
   }
 }
 
@@ -93,19 +91,8 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
   Widget build(BuildContext context) {
     final tabWidget = Container(
         child: Scaffold(
-            backgroundColor: Theme.of(context).colorScheme.background,
-            body: DesktopTab(
-              controller: tabController,
-              tail: Offstage(
-                offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
-                child: ActionIcon(
-                  message: 'Settings',
-                  icon: IconFont.menu,
-                  onTap: DesktopTabPage.onAddSetting,
-                  isClose: false,
-                ),
-              ),
-            )));
+            backgroundColor: NxColors.of(context).bg,
+            body: DesktopTab(controller: tabController, showLogo: false)));
     return isMacOS || kUseCompatibleUiMode
         ? tabWidget
         : Obx(

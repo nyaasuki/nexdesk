@@ -17,6 +17,8 @@ import 'package:flutter_hbb/utils/http_service.dart' as http;
 
 import '../../common.dart';
 import '../../models/model.dart';
+import '../../nexdesk/dialog_parts.dart';
+import '../../nexdesk/theme.dart';
 import '../../models/platform_model.dart';
 import 'address_book.dart';
 
@@ -153,24 +155,9 @@ void changeIdDialog() {
             height: 8.0,
           ),
           (isDesktop || isWebDesktop)
-              ? Obx(() => Wrap(
-                    runSpacing: 8,
-                    spacing: 4,
-                    children: rules.map((e) {
-                      var checked = e.validate(rxId.value);
-                      return Chip(
-                          label: Text(
-                            e.name,
-                            style: TextStyle(
-                                color: checked
-                                    ? const Color(0xFF0A9471)
-                                    : Color.fromARGB(255, 198, 86, 157)),
-                          ),
-                          backgroundColor: checked
-                              ? const Color(0xFFD0F7ED)
-                              : Color.fromARGB(255, 247, 205, 232));
-                    }).toList(),
-                  )).marginOnly(bottom: 8)
+              ? Obx(() => NxRules([
+                    for (final e in rules) (e.name, e.validate(rxId.value)),
+                  ])).marginOnly(bottom: 8)
               : SizedBox.shrink(),
           // NOT use Offstage to wrap LinearProgressIndicator
           if (isInProgress) const LinearProgressIndicator(),
@@ -879,7 +866,7 @@ class _PasswordWidgetState extends State<PasswordWidget> {
         icon: Icon(
             // Based on passwordVisible state choose the icon
             _passwordVisible ? Icons.visibility : Icons.visibility_off,
-            color: MyTheme.lightTheme.primaryColor),
+            color: NxColors.of(context).muted),
         onPressed: () {
           // Update the state i.e. toggle the state of passwordVisible variable
           setState(() {
@@ -1999,7 +1986,6 @@ void trackpadSpeedDialog(SessionID sessionId, FFI ffi) {
     return CustomAlertDialog(
       title: Text(
         translate('Trackpad speed'),
-        style: TextStyle(fontSize: 21),
       ),
       content: TrackpadSpeedWidget(
         value: curSpeed,
@@ -2631,7 +2617,7 @@ void setSharedAbPasswordDialog(String abName, Peer peer) {
                 suffixIcon: IconButton(
                   icon: Icon(
                       passwordVisible ? Icons.visibility : Icons.visibility_off,
-                      color: MyTheme.lightTheme.primaryColor),
+                      color: NxColors.of(context).muted),
                   onPressed: () {
                     setState(() {
                       passwordVisible = !passwordVisible;

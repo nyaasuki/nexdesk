@@ -30,6 +30,9 @@ import '../../../common.dart';
 import '../../../consts.dart';
 import '../../../models/platform_model.dart';
 import '../../../models/shortcut_model.dart';
+import '../../../nexdesk/session/toolbar_menu.dart';
+import '../../../nexdesk/settings/settings_parts.dart';
+import '../../../nexdesk/theme.dart';
 import 'display.dart';
 import 'recording_dialog.dart';
 import 'shortcut_actions.dart';
@@ -151,7 +154,7 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
     // desktop) should still resolve to its human-readable label in conflict
     // warnings.
     for (final entry in allActionEntries(kKeyboardShortcutActionGroups)) {
-      if (entry.id == actionId) return translate(entry.labelKey);
+      if (entry.id == actionId) return nxMenuText(translate(entry.labelKey));
     }
     return actionId;
   }
@@ -174,7 +177,7 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
     final result = await showRecordingDialog(
       context: context,
       actionId: entry.id,
-      actionLabel: translate(entry.labelKey),
+      actionLabel: nxMenuText(translate(entry.labelKey)),
       existingBindings: bindings,
       actionLabelLookup: _labelFor,
     );
@@ -215,6 +218,48 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
   Widget build(BuildContext context) {
     final enabled = ShortcutModel.isEnabled();
     final theme = Theme.of(context);
+    if (widget.compact) {
+      return ListView(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(children: [
+                  if (enabled)
+                    for (final group in _groupsForCurrentPlatform())
+                      NxGroup(translate(group.titleKey), [
+                        for (final child in group.children)
+                          ...switch (child) {
+                            KeyboardShortcutActionEntry() => [
+                                _buildCompactRow(context, child)
+                              ],
+                            KeyboardShortcutActionSubgroup() => [
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 18, vertical: 8),
+                                  color: NxColors.of(context).soft,
+                                  child: Text(translate(child.titleKey),
+                                      style: nxText(context,
+                                          size: 12.5,
+                                          weight: FontWeight.w500,
+                                          color: NxColors.of(context).muted)),
+                                ),
+                                for (final entry in child.entries)
+                                  _buildCompactRow(context, entry),
+                              ],
+                          },
+                      ]),
+                ]),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -362,41 +407,36 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
   }
 
   Widget _buildEntryRow(
-      BuildContext context, KeyboardShortcutActionEntry entry) {
-    return widget.compact
-        ? _buildCompactRow(context, entry)
-        : _buildTouchRow(context, entry);
-  }
+          BuildContext context, KeyboardShortcutActionEntry entry) =>
+      _buildTouchRow(context, entry);
 
   /// Desktop dense row: label | shortcut | edit | clear, all in one Row.
   Widget _buildCompactRow(
       BuildContext context, KeyboardShortcutActionEntry entry) {
     final shortcut = ShortcutDisplay.formatFor(entry.id, requireEnabled: false);
     final hasBinding = shortcut != null;
+    final c = NxColors.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.fromLTRB(18, 6, 8, 6),
       child: Row(
         children: [
           Expanded(
             flex: 5,
-            child: Text(translate(entry.labelKey)),
+            child: Text(nxMenuText(translate(entry.labelKey)),
+                style: nxText(context)),
           ),
           Expanded(
             flex: 4,
             child: Text(
               shortcut ?? '—',
-              style: TextStyle(
-                fontFamily: defaultTargetPlatform == TargetPlatform.windows
-                    ? 'Consolas'
-                    : 'monospace',
-                color: hasBinding ? null : Theme.of(context).hintColor,
-              ),
+              style: nxText(context,
+                  size: 13, mono: true, color: hasBinding ? c.fg : c.off),
             ),
           ),
           IconButton(
             tooltip: widget.editButtonHint ?? translate('Edit'),
             onPressed: () => _onEdit(entry),
-            icon: const Icon(Icons.edit_outlined, size: 18),
+            icon: Icon(Icons.edit_outlined, size: 17, color: c.muted),
           ),
           SizedBox(
             width: 40,
@@ -404,7 +444,7 @@ class KeyboardShortcutsPageBodyState extends State<KeyboardShortcutsPageBody> {
                 ? IconButton(
                     tooltip: translate('Clear'),
                     onPressed: () => _onClear(entry),
-                    icon: const Icon(Icons.close, size: 18),
+                    icon: Icon(Icons.close, size: 17, color: c.muted),
                   )
                 : const SizedBox.shrink(),
           ),

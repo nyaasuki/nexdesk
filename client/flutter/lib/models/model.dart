@@ -45,6 +45,7 @@ import 'input_model.dart';
 import 'platform_model.dart';
 import 'package:flutter_hbb/utils/scale.dart';
 import 'package:flutter_hbb/nexdesk/session/session_ui.dart';
+import 'package:flutter_hbb/nexdesk/session/accent.dart';
 
 import 'package:flutter_hbb/generated_bridge.dart'
     if (dart.library.html) 'package:flutter_hbb/web/bridge.dart';
@@ -642,8 +643,9 @@ class FfiModel with ChangeNotifier {
                                         printerNames[index]
                                     ? (defaultOrSelectedGroupValue.value ==
                                             kValuePrinterIncomingJobSelected
-                                        ? MyTheme.button
-                                        : MyTheme.button.withOpacity(0.5))
+                                        ? nxSelectedRow(context)
+                                        : nxSelectedRow(context)
+                                            .withOpacity(0.5))
                                     : Theme.of(context).cardColor,
                                 borderRadius: BorderRadius.all(
                                   Radius.circular(5.0),
@@ -1162,9 +1164,6 @@ class FfiModel with ChangeNotifier {
         close();
       }
 
-      final style =
-          ElevatedButton.styleFrom(backgroundColor: Colors.green[700]);
-
       return CustomAlertDialog(
         title: null,
         content: msgboxContent(type, title, text2),
@@ -1173,14 +1172,12 @@ class FfiModel with ChangeNotifier {
           if (type == 'relay-hint')
             dialogButton('Connect via relay',
                 onPressed: () => reconnect(dialogManager, sessionId, true),
-                buttonStyle: style,
                 isOutline: true),
           dialogButton('Retry',
               onPressed: () => reconnect(dialogManager, sessionId, false)),
           if (type == 'relay-hint2')
             dialogButton('Connect via relay',
-                onPressed: () => reconnect(dialogManager, sessionId, true),
-                buttonStyle: style),
+                onPressed: () => reconnect(dialogManager, sessionId, true)),
         ],
         onCancel: onClose,
       );

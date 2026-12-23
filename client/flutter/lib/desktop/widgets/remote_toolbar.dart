@@ -10,7 +10,6 @@ import 'package:flutter_hbb/common/widgets/toolbar.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_hbb/consts.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:debounce_throttle/debounce_throttle.dart';
@@ -21,7 +20,10 @@ import '../../common.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../../nexdesk/session/toolbar_style.dart';
+import '../../nexdesk/strings.dart';
+import '../../nexdesk/theme.dart';
 import '../../nexdesk/session/toolbar_groups.dart';
+import '../../nexdesk/session/toolbar_menu.dart';
 import '../../common/shared_state.dart';
 import './popup_menu.dart';
 import './kb_layout_type_chooser.dart';
@@ -327,15 +329,13 @@ class ToolbarState {
 }
 
 class _ToolbarTheme {
-  static const Color blueColor = MyTheme.button;
-  static const Color hoverBlueColor = MyTheme.accent;
+  static Color get blueColor => MyTheme.button;
+  static Color get hoverBlueColor => MyTheme.accent;
   static Color inactiveColor = Colors.grey[800]!;
   static Color hoverInactiveColor = Colors.grey[850]!;
 
   static const Color redColor = Colors.redAccent;
   static const Color hoverRedColor = Colors.red;
-  // kMinInteractiveDimension
-  static const double height = 20.0;
   static const double dividerHeight = 12.0;
 
   static const double buttonSize = 32;
@@ -791,7 +791,16 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
   Widget _buildToolbar(
       BuildContext context, _ToolbarEdge edge, bool isHorizontal) {
     final List<Widget> toolbarItems = [];
-    toolbarItems.add(NxToolbarPeer(id: widget.id, ffi: widget.ffi));
+    toolbarItems.add(MenuBar(children: [
+      SubmenuButton(
+          style: _ToolbarTheme.defaultMenuButtonStyle,
+          menuStyle: _ToolbarTheme.defaultMenuStyle(context),
+          menuChildren: [
+            _buildPointerTrackWidget(
+                NxPeerInfoPanel(id: widget.id, ffi: widget.ffi), widget.ffi)
+          ],
+          child: NxToolbarPeer(id: widget.id, ffi: widget.ffi))
+    ]));
     toolbarItems.add(Obx(() {
       final privacyModeState = PrivacyModeState.find(widget.id);
       if ((privacyModeState.isEmpty ||
@@ -1035,32 +1044,7 @@ class _MainMonitorSwitchButton extends StatelessWidget {
         color: _ToolbarTheme.blueColor,
         hoverColor: _ToolbarTheme.hoverBlueColor,
         onPressed: cycle.next,
-        icon: SizedBox(
-          width: _ToolbarTheme.buttonSize,
-          height: _ToolbarTheme.buttonSize,
-          child: Stack(
-            alignment: const Alignment(0, -0.125),
-            children: [
-              SvgPicture.asset(
-                'assets/display_switcher.svg',
-                colorFilter:
-                    const ColorFilter.mode(Colors.white, BlendMode.srcIn),
-                width: _ToolbarTheme.buttonSize,
-                height: _ToolbarTheme.buttonSize,
-              ),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.black,
-                  fontSize: 11,
-                  height: 1,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
+        icon: NxMonitorIcon(label, next: true),
       );
     });
   }
@@ -1099,19 +1083,14 @@ class _MonitorMenu extends StatelessWidget {
   }
 
   Widget buildMonitorMenu(BuildContext context) {
-    final width = SimpleWrapper<double>(0);
-    final monitorsIcon =
-        globalMonitorsWidget(width, Colors.white, Colors.black38);
+    final current = CurrentDisplayState.find(id).value;
     return _IconSubmenuButton(
         tooltip: nxToolbarT('monitors'),
-        icon: monitorsIcon,
+        icon: NxMonitorIcon(
+            current == kAllDisplayValue ? '*' : '${current + 1}'),
         ffi: ffi,
-        width: width.value,
         color: _ToolbarTheme.blueColor,
         hoverColor: _ToolbarTheme.hoverBlueColor,
-        menuStyle: MenuStyle(
-            padding:
-                MaterialStatePropertyAll(EdgeInsets.symmetric(horizontal: 6))),
         menuChildrenGetter: (_) => [buildMonitorSubmenuWidget(context)]);
   }
 
@@ -1123,11 +1102,28 @@ class _MonitorMenu extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(children: buildMonitorList(context, false)),
+        ...nxMonitorRows(),
         supportIndividualWindows ? Divider() : Offstage(),
         supportIndividualWindows ? chooseDisplayBehavior() : Offstage(),
       ],
     );
+  }
+
+  // nexdesk: one row per monitor with its resolution.
+  List<Widget> nxMonitorRows() {
+    final pi = ffi.ffiModel.pi;
+    Widget row(int i, String label) => Obx(() => RdoMenuButton<int>(
+        value: i,
+        groupValue: CurrentDisplayState.find(id).value,
+        onChanged: (_) => onPressed(i, pi, false),
+        child: Text(label)));
+    return [
+      for (var i = 0; i < pi.displays.length; i++)
+        row(i,
+            '${i + 1}  ·  ${pi.displays[i].width}×${pi.displays[i].height}'),
+      if (supportIndividualWindows && pi.displays.length > 1)
+        row(kAllDisplayValue, nxToolbarT('allMonitors')),
+    ];
   }
 
   Widget chooseDisplayBehavior() {
@@ -1145,17 +1141,6 @@ class _MonitorMenu extends StatelessWidget {
         child: Text(translate('Show displays as individual windows')));
   }
 
-  buildOneMonitorButton(i, curDisplay) => Text(
-        '${i + 1}',
-        style: TextStyle(
-          color: i == curDisplay
-              ? _ToolbarTheme.blueColor
-              : _ToolbarTheme.inactiveColor,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-        ),
-      );
-
   List<Widget> buildMonitorList(BuildContext context, bool isMulti) {
     final List<Widget> monitorList = [];
     final pi = ffi.ffiModel.pi;
@@ -1164,12 +1149,6 @@ class _MonitorMenu extends StatelessWidget {
           RxInt display = CurrentDisplayState.find(id);
 
           final isAllMonitors = i == kAllDisplayValue;
-          final width = SimpleWrapper<double>(0);
-          Widget? monitorsIcon;
-          if (isAllMonitors) {
-            monitorsIcon = globalMonitorsWidget(
-                width, Colors.white, _ToolbarTheme.blueColor);
-          }
           return _IconMenuButton(
             tooltip: isMulti
                 ? ''
@@ -1185,25 +1164,8 @@ class _MonitorMenu extends StatelessWidget {
             hoverColor: i == display.value
                 ? _ToolbarTheme.hoverBlueColor
                 : _ToolbarTheme.hoverInactiveColor,
-            width: isAllMonitors ? width.value : null,
-            icon: isAllMonitors
-                ? monitorsIcon
-                : Container(
-                    alignment: AlignmentDirectional.center,
-                    constraints:
-                        const BoxConstraints(minHeight: _ToolbarTheme.height),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        SvgPicture.asset(
-                          "assets/screen.svg",
-                          colorFilter:
-                              ColorFilter.mode(Colors.white, BlendMode.srcIn),
-                        ),
-                        Obx(() => buildOneMonitorButton(i, display.value)),
-                      ],
-                    ),
-                  ),
+            icon: NxMonitorIcon(isAllMonitors ? '*' : '${i + 1}',
+                selected: i == display.value),
             onPressed: () => onPressed(i, pi, isMulti),
           );
         });
@@ -1215,77 +1177,6 @@ class _MonitorMenu extends StatelessWidget {
       monitorList.add(buildMonitorButton(kAllDisplayValue));
     }
     return monitorList;
-  }
-
-  globalMonitorsWidget(
-      SimpleWrapper<double> width, Color activeTextColor, Color activeBgColor) {
-    getMonitors() {
-      final pi = ffi.ffiModel.pi;
-      RxInt display = CurrentDisplayState.find(id);
-      final rect = ffi.ffiModel.globalDisplaysRect();
-      if (rect == null) {
-        return Offstage();
-      }
-
-      final scale = _ToolbarTheme.buttonSize / rect.height * 0.75;
-      final height = rect.height * scale;
-      final startY = (_ToolbarTheme.buttonSize - height) * 0.5;
-      final startX = startY;
-
-      final children = <Widget>[];
-      for (var i = 0; i < pi.displays.length; i++) {
-        final d = pi.displays[i];
-        double s = d.scale;
-        int dWidth = d.width.toDouble() ~/ s;
-        int dHeight = d.height.toDouble() ~/ s;
-        final fontSize = (dWidth * scale < dHeight * scale
-                ? dWidth * scale
-                : dHeight * scale) *
-            0.65;
-        children.add(Positioned(
-          left: (d.x - rect.left) * scale + startX,
-          top: (d.y - rect.top) * scale + startY,
-          width: dWidth * scale,
-          height: dHeight * scale,
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: Colors.grey,
-                width: 1.0,
-              ),
-              color: display.value == i ? activeBgColor : Colors.white,
-            ),
-            child: Center(
-                child: Text(
-              '${i + 1}',
-              style: TextStyle(
-                color: display.value == i
-                    ? activeTextColor
-                    : _ToolbarTheme.inactiveColor,
-                fontSize: fontSize,
-                fontWeight: FontWeight.bold,
-              ),
-            )),
-          ),
-        ));
-      }
-      width.value = rect.width * scale + startX * 2;
-      return SizedBox(
-        width: width.value,
-        height: height + startY * 2,
-        child: Stack(
-          children: children,
-        ),
-      );
-    }
-
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        SizedBox(height: _ToolbarTheme.buttonSize),
-        getMonitors(),
-      ],
-    );
   }
 
   onPressed(int i, PeerInfo pi, bool isMulti) {
@@ -1335,35 +1226,14 @@ class _ControlMenu extends StatelessWidget {
                   final hint = e.actionId == null
                       ? null
                       : ShortcutDisplay.formatFor(e.actionId!);
-                  final child = hint == null
-                      ? e.child
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(child: e.child),
-                            Flexible(
-                              child: Padding(
-                                padding: const EdgeInsets.only(left: 16),
-                                child: Text(
-                                  hint,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: Theme.of(context).hintColor,
-                                      ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
                   return MenuButton(
-                      child: child,
+                      child: e.child,
                       onPressed: e.onPressed,
                       ffi: ffi,
-                      trailingIcon: e.trailingIcon);
+                      trailingIcon: e.trailingIcon ??
+                          (hint == null
+                              ? null
+                              : nxShortcutHint(context, hint)));
                 }
               }),
               ..._nxActionToggles(context),
@@ -1824,11 +1694,12 @@ class _DisplayMenuState extends State<_DisplayMenu> {
     final colorScheme = Theme.of(context).colorScheme;
     menuChildrenGetter(_IconSubmenuButtonState state) {
       final menuChildren = <Widget>[
-        _screenAdjustor.adjustWindow(context),
-        viewStyle(customPercent: _customPercent),
-        scrollStyle(state, colorScheme),
+        // nexdesk: quality first; codec, scrolling and the rest one level down.
         imageQuality(),
-        codec(),
+        Divider(),
+        nxMenuCaption(context, 'cap.scale'),
+        viewStyle(customPercent: _customPercent),
+        _screenAdjustor.adjustWindow(context),
         if (ffi.connType == ConnType.defaultConn)
           _ResolutionsMenu(
             id: widget.id,
@@ -1839,11 +1710,21 @@ class _DisplayMenuState extends State<_DisplayMenu> {
           _SubmenuButton(
             ffi: widget.ffi,
             menuChildren: getVirtualDisplayMenuChildren(ffi, id, null),
-            child: Text(translate("Virtual display")),
+            child: Text(nxToolbarT('virtualDisplay')),
           ),
-        if (ffi.connType == ConnType.defaultConn) cursorToggles(),
         Divider(),
-        toggles(),
+        if (ffi.connType == ConnType.defaultConn) cursorToggles(more: false),
+        toggles(more: false),
+        _SubmenuButton(
+          ffi: widget.ffi,
+          menuChildren: [
+            codec(),
+            scrollStyle(state, colorScheme),
+            if (ffi.connType == ConnType.defaultConn) cursorToggles(more: true),
+            toggles(more: true),
+          ],
+          child: Text(nxToolbarT('cap.more')),
+        ),
       ];
       // nexdesk: privacy mode moved to 操作 (_ControlMenu).
       return menuChildren;
@@ -1864,9 +1745,6 @@ class _DisplayMenuState extends State<_DisplayMenu> {
         future: toolbarViewStyle(context, widget.id, widget.ffi),
         hasData: (data) {
           final v = data as List<TRadioMenu<String>>;
-          final bool isCustomSelected = v.isNotEmpty
-              ? v.first.groupValue == kRemoteViewStyleCustom
-              : false;
           return Column(children: [
             ...v.map((e) {
               final isCustom = e.value == kRemoteViewStyleCustom;
@@ -1894,8 +1772,6 @@ class _DisplayMenuState extends State<_DisplayMenu> {
                   // When entering custom, keep submenu open to show the slider controls
                   closeOnActivate: !keepOpenForThisItem);
             }).toList(),
-            // Only show a divider when custom is NOT selected
-            if (!isCustomSelected) Divider(),
             _customControlsIfCustomSelected(
                 onChanged: (v) => customPercent.value = v),
           ]);
@@ -1958,6 +1834,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
       }
 
       return Obx(() => Column(children: [
+            nxMenuCaption(context, 'cap.scroll'),
             RdoMenuButton<String>(
               child: Text(translate('ScrollAuto')),
               value: kRemoteScrollStyleAuto,
@@ -2007,18 +1884,15 @@ class _DisplayMenuState extends State<_DisplayMenu> {
         future: toolbarImageQuality(context, widget.id, widget.ffi),
         hasData: (data) {
           final v = data as List<TRadioMenu<String>>;
-          return _SubmenuButton(
-            ffi: widget.ffi,
-            child: Text(translate('Image Quality')),
-            menuChildren: v
-                .map((e) => RdoMenuButton<String>(
-                    value: e.value,
-                    groupValue: e.groupValue,
-                    onChanged: e.onChanged,
-                    child: e.child,
-                    ffi: ffi))
-                .toList(),
-          );
+          return Column(children: [
+            nxMenuCaption(context, 'cap.quality'),
+            ...v.map((e) => RdoMenuButton<String>(
+                value: e.value,
+                groupValue: e.groupValue,
+                onChanged: e.onChanged,
+                child: e.child,
+                ffi: ffi)),
+          ]);
         });
   }
 
@@ -2029,28 +1903,28 @@ class _DisplayMenuState extends State<_DisplayMenu> {
           final v = data as List<TRadioMenu<String>>;
           if (v.isEmpty) return Offstage();
 
-          return _SubmenuButton(
-              ffi: widget.ffi,
-              child: Text(translate('Codec')),
-              menuChildren: v
-                  .map((e) => RdoMenuButton(
-                      value: e.value,
-                      groupValue: e.groupValue,
-                      onChanged: e.onChanged,
-                      child: e.child,
-                      ffi: ffi))
-                  .toList());
+          return Column(children: [
+            nxMenuCaption(context, 'cap.codec'),
+            ...v.map((e) => RdoMenuButton(
+                value: e.value,
+                groupValue: e.groupValue,
+                onChanged: e.onChanged,
+                child: e.child,
+                ffi: ffi)),
+            Divider(),
+          ]);
         });
   }
 
-  cursorToggles() {
+  cursorToggles({required bool more}) {
     return futureBuilder(
         future: toolbarCursor(context, id, ffi),
         hasData: (data) {
-          final v = data as List<TToggleMenu>;
+          final v = (data as List<TToggleMenu>)
+              .where((e) => nxIsMoreDisplay(e) == more)
+              .toList();
           if (v.isEmpty) return Offstage();
           return Column(children: [
-            Divider(),
             ...v
                 .map((e) => CkbMenuButton(
                     value: e.value,
@@ -2062,13 +1936,13 @@ class _DisplayMenuState extends State<_DisplayMenu> {
         });
   }
 
-  toggles() {
+  toggles({required bool more}) {
     return futureBuilder(
         future: toolbarDisplayToggle(context, id, ffi),
         hasData: (data) {
           // nexdesk: some of these moved to 操作 (_ControlMenu).
           final v = (data as List<TToggleMenu>)
-              .where((e) => !nxIsActionToggle(e))
+              .where((e) => !nxIsActionToggle(e) && nxIsMoreDisplay(e) == more)
               .toList();
           if (v.isEmpty) return Offstage();
           return Column(
@@ -2238,8 +2112,8 @@ class _RectValueThumbShape extends SliderComponentShape {
         : (min + value * (max - min)).round();
     final TextSpan span = TextSpan(
       text: '$displayValue$unit',
-      style: const TextStyle(
-        color: Colors.white,
+      style: TextStyle(
+        color: sliderTheme.valueIndicatorTextStyle?.color ?? Colors.white,
         fontSize: 12,
         fontWeight: FontWeight.w600,
       ),
@@ -2332,7 +2206,7 @@ class _ResolutionsMenuState extends State<_ResolutionsMenu> {
             _menuDivider(showOriginalBtn, showFitLocalBtn, isVirtualDisplay),
           ] +
           _supportedResolutionMenuButtons(),
-      child: Text(translate("Resolution")),
+      child: Text(nxToolbarT('resolution')),
     );
   }
 
@@ -2620,6 +2494,7 @@ class _KeyboardMenu extends StatelessWidget {
         color: _ToolbarTheme.blueColor,
         hoverColor: _ToolbarTheme.hoverBlueColor,
         menuChildrenGetter: (_) => [
+              nxMenuCaption(context, 'cap.keys'),
               keyboardMode(),
               localKeyboardType(),
               inputSource(),
@@ -2642,7 +2517,7 @@ class _KeyboardMenu extends StatelessWidget {
       if (ffi.ffiModel.keyboard) {
         final enabled = !ffi.ffiModel.viewOnly;
         final trackpad = MenuButton(
-          child: Text(translate('Trackpad speed')).paddingOnly(left: 26.0),
+          child: Text(translate('Trackpad speed')),
           onPressed: enabled ? () => trackpadSpeedDialog(sessionId, ffi) : null,
           ffi: ffi,
         );
@@ -2724,9 +2599,8 @@ class _KeyboardMenu extends StatelessWidget {
       children: [
         Divider(),
         MenuButton(
-          child: Text(
-              '${translate('Local keyboard type')}: ${KBLayoutType.value}'),
-          trailingIcon: const Icon(Icons.settings),
+          child: Text(nxT('toolbar.localKeyboard', [KBLayoutType.value])),
+          trailingIcon: const Icon(Icons.chevron_right_rounded),
           ffi: ffi,
           onPressed: enabled
               ? () => showKBLayoutTypeChooser(localPlatform, ffi.dialogManager)
@@ -2749,7 +2623,10 @@ class _KeyboardMenu extends StatelessWidget {
     if (supportedInputSourceList.length < 2) return Offstage();
     final inputSource = stateGlobal.getInputSource();
     final enabled = !ffi.ffiModel.viewOnly;
-    final children = <Widget>[Divider()];
+    final children = <Widget>[
+      Divider(),
+      Builder(builder: (context) => nxMenuCaption(context, 'cap.source')),
+    ];
     children.addAll(supportedInputSourceList.map((e) {
       final d = e as List<dynamic>;
       return RdoMenuButton<String>(
@@ -2819,8 +2696,7 @@ class _KeyboardMenu extends StatelessWidget {
               }
             },
             ffi: ffi,
-            child: Text(translate('Show my cursor')))
-        .paddingOnly(left: 26.0);
+            child: Text(translate('Show my cursor')));
   }
 
   mobileActions() {
@@ -3054,7 +2930,7 @@ class _CloseMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return _IconMenuButton(
       icon: nxDisconnectLabel(context),
-      width: 64,
+      width: nxIsChinese() ? 64 : 92,
       tooltip: 'Close',
       onPressed: () async {
         if (await showConnEndAuditDialogCloseCanceled(ffi: ffi)) {
@@ -3179,13 +3055,8 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
   Widget build(BuildContext context) {
     assert(widget.assetName != null || widget.icon != null);
     final icon = widget.icon ??
-        SvgPicture.asset(
-          widget.assetName!,
-          colorFilter: ColorFilter.mode(
-              nxToolbarIcon(context, widget.color), BlendMode.srcIn),
-          width: _ToolbarTheme.buttonSize,
-          height: _ToolbarTheme.buttonSize,
-        );
+        Icon(nxToolbarGlyph(widget.assetName!),
+            size: 20, color: nxToolbarIcon(context, widget.color));
     var button = SizedBox(
       width: widget.width ?? _ToolbarTheme.buttonSize,
       height: _ToolbarTheme.buttonSize,
@@ -3206,9 +3077,7 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
                     decoration: BoxDecoration(
                       borderRadius:
                           BorderRadius.circular(_ToolbarTheme.iconRadius),
-                      color: nxToolbarButtonBg(context, hover, widget.color,
-                          custom: widget.icon != null &&
-                              widget.color != _ToolbarTheme.redColor),
+                      color: nxToolbarButtonBg(context, hover, widget.color),
                     ),
                     child: icon)),
           )),
@@ -3267,13 +3136,8 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
   Widget build(BuildContext context) {
     assert(widget.svg != null || widget.icon != null);
     final icon = widget.icon ??
-        SvgPicture.asset(
-          widget.svg!,
-          colorFilter: ColorFilter.mode(
-              nxToolbarIcon(context, widget.color), BlendMode.srcIn),
-          width: _ToolbarTheme.buttonSize,
-          height: _ToolbarTheme.buttonSize,
-        );
+        Icon(nxToolbarGlyph(widget.svg!),
+            size: 20, color: nxToolbarIcon(context, widget.color));
     final button = SizedBox(
         width: widget.width ?? _ToolbarTheme.buttonSize,
         height: _ToolbarTheme.buttonSize,
@@ -3292,8 +3156,8 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
                         decoration: BoxDecoration(
                           borderRadius:
                               BorderRadius.circular(_ToolbarTheme.iconRadius),
-                          color: nxToolbarButtonBg(context, hover, widget.color,
-                              custom: widget.icon != null),
+                          color:
+                              nxToolbarButtonBg(context, hover, widget.color),
                         ),
                         child: icon))),
             menuChildren: widget
@@ -3323,7 +3187,8 @@ class _SubmenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SubmenuButton(
       key: key,
-      child: child,
+      style: nxMenuItemStyle(context),
+      child: nxSubmenuLabel(context, child),
       menuChildren:
           menuChildren.map((e) => _buildPointerTrackWidget(e, ffi)).toList(),
       menuStyle: _ToolbarTheme.defaultMenuStyle(context),
@@ -3346,7 +3211,7 @@ class MenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MenuItemButton(
+    return NxToolbarItem(
         key: key,
         onPressed: onPressed != null
             ? () {
@@ -3356,7 +3221,7 @@ class MenuButton extends StatelessWidget {
                 onPressed?.call();
               }
             : null,
-        trailingIcon: trailingIcon,
+        trailing: trailingIcon,
         child: child);
   }
 }
@@ -3376,16 +3241,16 @@ class CkbMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CheckboxMenuButton(
+    return NxToolbarItem(
       key: key,
-      value: value,
+      switched: value ?? false,
       child: child,
-      onChanged: onChanged != null
-          ? (bool? value) {
+      onPressed: onChanged != null
+          ? () {
               if (ffi != null) {
                 _menuDismissCallback(ffi!);
               }
-              onChanged?.call(value);
+              onChanged?.call(!(value ?? false));
             }
           : null,
     );
@@ -3412,13 +3277,12 @@ class RdoMenuButton<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return RadioMenuButton(
-      value: value,
-      groupValue: groupValue,
+    return NxToolbarItem(
+      checked: value == groupValue,
       child: child,
       closeOnActivate: closeOnActivate,
-      onChanged: onChanged != null
-          ? (T? value) {
+      onPressed: onChanged != null
+          ? () {
               if (ffi != null && closeOnActivate) {
                 _menuDismissCallback(ffi!);
               }
@@ -3690,7 +3554,7 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
     const double iconSize = 20;
 
     buttonWrapper(VoidCallback? onPressed, Widget child,
-        {Color hoverColor = _ToolbarTheme.blueColor}) {
+        {Color? hoverColor}) {
       final bgColor = buttonStyle.backgroundColor?.resolve({});
       return TextButton(
         onPressed: onPressed,
@@ -3698,7 +3562,8 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
         style: buttonStyle.copyWith(
           backgroundColor: MaterialStateProperty.resolveWith((states) {
             if (states.contains(MaterialState.hovered)) {
-              return (bgColor ?? hoverColor).withOpacity(0.15);
+              return hoverColor?.withOpacity(0.15) ??
+                  NxColors.of(context).soft;
             }
             return bgColor;
           }),
@@ -3914,31 +3779,19 @@ class _MinimizedMonitorSwitchButton extends StatelessWidget {
             padding: MaterialStateProperty.all(EdgeInsets.zero),
             backgroundColor: MaterialStateProperty.resolveWith((states) {
               if (states.contains(MaterialState.hovered)) {
-                return _ToolbarTheme.blueColor.withOpacity(0.15);
+                return NxColors.of(context).soft;
               }
               return null;
             }),
           ),
-          child: Stack(
-            alignment: const Alignment(0, -0.125),
-            children: [
-              SvgPicture.asset(
-                'assets/display_switcher.svg',
-                colorFilter:
-                    ColorFilter.mode(_ToolbarTheme.blueColor, BlendMode.srcIn),
-                width: iconSize,
-                height: iconSize,
-              ),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 9,
-                  height: 1,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+          child: SizedBox(
+            width: iconSize + 8,
+            height: iconSize,
+            child: Center(
+              child: Text(label,
+                  style: nxText(context,
+                      size: 12, weight: FontWeight.w600, height: 1)),
+            ),
           ),
         ),
       );

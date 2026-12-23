@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
+import 'package:flutter_hbb/nexdesk/theme.dart';
 import 'package:path/path.dart' as path;
 
 const _nonemptyDirectoryWarning = 'install-directory-not-empty-tip';
@@ -88,7 +89,7 @@ class _InstallDirectoryWarningState extends State<InstallDirectoryWarning> {
               style: TextStyle(
                   color: snapshot.hasError
                       ? Theme.of(context).colorScheme.error
-                      : Colors.orange.shade700)),
+                      : NxColors.of(context).warnText)),
         );
       },
     );

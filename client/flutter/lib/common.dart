@@ -8,8 +8,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/nexdesk/app_theme.dart';
+import 'package:flutter_hbb/nexdesk/dialog_parts.dart';
 import 'package:flutter_hbb/nexdesk/assist/assist_service.dart';
 import 'package:flutter_hbb/nexdesk/strings.dart';
+import 'package:flutter_hbb/nexdesk/theme.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
@@ -169,31 +172,31 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
   final Color? divider;
 
   static final light = ColorThemeExtension(
-    border: Color(0xFFCCCCCC),
-    border2: Color(0xFFBBBBBB),
-    border3: Colors.black26,
-    highlight: Color(0xFFE5E5E5),
-    drag_indicator: Colors.grey[800],
+    border: NxColors.light.border,
+    border2: NxColors.light.border,
+    border3: NxColors.light.border,
+    highlight: NxColors.light.soft,
+    drag_indicator: NxColors.light.muted,
     shadow: Colors.black,
-    errorBannerBg: Color(0xFFFDEEEB),
-    me: Colors.green,
-    toastBg: Colors.black.withOpacity(0.6),
-    toastText: Colors.white,
-    divider: Colors.black38,
+    errorBannerBg: Color(0xFFFEF2F2),
+    me: NxColors.ok,
+    toastBg: NxColors.light.primary,
+    toastText: NxColors.light.primaryFg,
+    divider: NxColors.light.border,
   );
 
   static final dark = ColorThemeExtension(
-    border: Color(0xFF555555),
-    border2: Color(0xFFE5E5E5),
-    border3: Colors.white24,
-    highlight: Color(0xFF3F3F3F),
-    drag_indicator: Colors.grey,
-    shadow: Colors.grey,
-    errorBannerBg: Color(0xFF470F2D),
-    me: Colors.greenAccent,
-    toastBg: Colors.white.withOpacity(0.6),
-    toastText: Colors.black,
-    divider: Colors.white38,
+    border: NxColors.darkTheme.border,
+    border2: NxColors.darkTheme.border,
+    border3: NxColors.darkTheme.border,
+    highlight: NxColors.darkTheme.soft,
+    drag_indicator: NxColors.darkTheme.muted,
+    shadow: Colors.black,
+    errorBannerBg: Color(0xFF2A1215),
+    me: NxColors.ok,
+    toastBg: NxColors.darkTheme.primary,
+    toastText: NxColors.darkTheme.primaryFg,
+    divider: NxColors.darkTheme.border,
   );
 
   @override
@@ -251,16 +254,17 @@ class MyTheme {
   MyTheme._();
 
   static const Color grayBg = Color(0xFFEFEFF2);
-  static const Color accent = Color(0xFF0071FF);
-  static const Color accent50 = Color(0x770071FF);
-  static const Color accent80 = Color(0xAA0071FF);
+  // nexdesk: black and grey instead of upstream's blue.
+  static Color get accent => Get.isDarkMode ? kNxAccentDark : kNxAccentLight;
+  static Color get accent50 => accent.withAlpha(0x77);
+  static Color get accent80 => accent.withAlpha(0xAA);
   static const Color canvasColor = Color(0xFF212121);
   static const Color border = Color(0xFFCCCCCC);
   static const Color idColor = Color(0xFF00B6F0);
   static const Color darkGray = Color.fromARGB(255, 148, 148, 148);
   static const Color cmIdColor = Color(0xFF21790B);
   static const Color dark = Colors.black87;
-  static const Color button = Color(0xFF2C8CFF);
+  static Color get button => accent;
   static const Color hoverBorder = Color(0xFF999999);
 
   // ListTile
@@ -342,7 +346,7 @@ class MyTheme {
   }
 
   static EdgeInsets dialogButtonPadding = (isDesktop || isWebDesktop)
-      ? EdgeInsets.only(left: dialogPadding)
+      ? EdgeInsets.only(left: 16)
       : EdgeInsets.only(left: dialogPadding / 3);
 
   static ScrollbarThemeData scrollbarTheme = ScrollbarThemeData(
@@ -402,7 +406,7 @@ class MyTheme {
             ),
           )
         : null,
-    textTheme: const TextTheme(
+    textTheme: TextTheme(
         titleLarge: TextStyle(fontSize: 19, color: Colors.black87),
         titleSmall: TextStyle(fontSize: 14, color: Colors.black87),
         bodySmall: TextStyle(fontSize: 12, color: Colors.black87, height: 1.25),
@@ -469,7 +473,7 @@ class MyTheme {
       ColorThemeExtension.light,
       TabbarTheme.light,
     ],
-  );
+  ).nxLook(NxColors.light);
   static ThemeData darkTheme = ThemeData(
     useMaterial3: false,
     brightness: Brightness.dark,
@@ -500,7 +504,7 @@ class MyTheme {
             ),
           )
         : null,
-    textTheme: const TextTheme(
+    textTheme: TextTheme(
       titleLarge: TextStyle(fontSize: 19),
       titleSmall: TextStyle(fontSize: 14),
       bodySmall: TextStyle(fontSize: 12, height: 1.25),
@@ -576,7 +580,7 @@ class MyTheme {
       ColorThemeExtension.dark,
       TabbarTheme.dark,
     ],
-  );
+  ).nxLook(NxColors.darkTheme);
 
   static ThemeMode getThemeModePreference() {
     return themeModeFromString(bind.mainGetLocalOption(key: kCommConfKeyTheme));
@@ -930,7 +934,7 @@ class OverlayDialogManager {
                                   style: flatButtonStyle,
                                   onPressed: cancel,
                                   child: Text(translate('Cancel'),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           color: MyTheme.accent)))))
                 ])),
         onCancel: showCancel ? cancel : null,
@@ -1034,19 +1038,17 @@ void showToast(String text,
             child: Container(
               decoration: BoxDecoration(
                 color: MyTheme.color(context).toastBg,
-                borderRadius: const BorderRadius.all(
-                  Radius.circular(20),
-                ),
+                borderRadius: BorderRadius.circular(8),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               child: Text(
                 text,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                    decoration: TextDecoration.none,
-                    fontWeight: FontWeight.w300,
-                    fontSize: 18,
-                    color: MyTheme.color(context).toastText),
+                style: nxText(context,
+                        size: 13.5,
+                        weight: FontWeight.w500,
+                        color: MyTheme.color(context).toastText)
+                    .copyWith(decoration: TextDecoration.none),
               ),
             )));
   });
@@ -1118,15 +1120,17 @@ class CustomAlertDialog extends StatelessWidget {
       },
       child: AlertDialog(
           scrollable: true,
-          title: title,
+          title: nxPlainTitle(title),
           content: ConstrainedBox(
             constraints: contentBoxConstraints,
             child: content,
           ),
           actions: actions,
           titlePadding: titlePadding ?? MyTheme.dialogTitlePadding(),
-          contentPadding:
-              MyTheme.dialogContentPadding(actions: actions is List),
+          contentPadding: title == null
+              ? MyTheme.dialogContentPadding(actions: actions is List)
+              : MyTheme.dialogContentPadding(actions: actions is List)
+                  .copyWith(top: 14),
           actionsPadding: MyTheme.dialogActionsPadding(),
           buttonPadding: MyTheme.dialogButtonPadding),
     );
@@ -1139,7 +1143,8 @@ Widget createDialogContent(String text) {
 
   // Early return: no link, use default theme color
   if (!hasLink) {
-    return SelectableText(text, style: const TextStyle(fontSize: 15));
+    return SelectableText(text,
+        style: const TextStyle(fontSize: 14, height: 1.5));
   }
 
   final List<TextSpan> spans = [];
@@ -1152,7 +1157,7 @@ Widget createDialogContent(String text) {
     spans.add(TextSpan(
       text: match.group(0) ?? '',
       style: const TextStyle(
-        color: Colors.blue,
+        fontWeight: FontWeight.w500,
         decoration: TextDecoration.underline,
       ),
       recognizer: TapGestureRecognizer()
@@ -1171,7 +1176,7 @@ Widget createDialogContent(String text) {
 
   return SelectableText.rich(
     TextSpan(
-      style: const TextStyle(fontSize: 15),
+      style: const TextStyle(fontSize: 14, height: 1.5),
       children: spans,
     ),
   );
@@ -1313,44 +1318,6 @@ void msgBox(SessionID sessionId, String type, String title, String text,
   );
 }
 
-Color? _msgboxColor(String type) {
-  if (type == "input-password" || type == "custom-os-password") {
-    return Color(0xFFAD448E);
-  }
-  if (type.contains("success")) {
-    return Color(0xFF32bea6);
-  }
-  if (type.contains("error") || type == "re-input-password") {
-    return Color(0xFFE04F5F);
-  }
-  return Color(0xFF2C8CFF);
-}
-
-Widget msgboxIcon(String type) {
-  IconData? iconData;
-  if (type.contains("error") || type == "re-input-password") {
-    iconData = Icons.cancel;
-  }
-  if (type.contains("success")) {
-    iconData = Icons.check_circle;
-  }
-  if (type == "wait-uac" || type == "wait-remote-accept-nook") {
-    iconData = Icons.hourglass_top;
-  }
-  if (type == 'on-uac' || type == 'on-foreground-elevated') {
-    iconData = Icons.admin_panel_settings;
-  }
-  if (type.contains('info')) {
-    iconData = Icons.info;
-  }
-  if (iconData != null) {
-    return Icon(iconData, size: 50, color: _msgboxColor(type))
-        .marginOnly(right: 16);
-  }
-
-  return Offstage();
-}
-
 // title should be null
 Widget msgboxContent(String type, String title, String text) {
   String translateText(String text) {
@@ -1373,23 +1340,19 @@ Widget msgboxContent(String type, String title, String text) {
     return text;
   }
 
-  return Row(
-    children: [
-      msgboxIcon(type),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              translate(title),
-              style: TextStyle(fontSize: 21),
-            ).marginOnly(bottom: 10),
-            createDialogContent(translateText(text)),
-          ],
-        ),
-      ),
-    ],
-  ).marginOnly(bottom: 12);
+  return SizedBox(
+    width: isMobile ? double.infinity : 420,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          translate(title),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+        ).marginOnly(bottom: 10),
+        createDialogContent(translateText(text)),
+      ],
+    ),
+  );
 }
 
 void msgBoxCommon(OverlayDialogManager dialogManager, String title,
@@ -1398,7 +1361,6 @@ void msgBoxCommon(OverlayDialogManager dialogManager, String title,
   dialogManager.show((setState, close, context) => CustomAlertDialog(
         title: Text(
           translate(title),
-          style: TextStyle(fontSize: 21),
         ),
         content: content,
         actions: buttons,
@@ -3027,29 +2989,16 @@ Widget dialogButton(String text,
     ButtonStyle? buttonStyle}) {
   if (isDesktop || isWebDesktop) {
     if (isOutline) {
-      return icon == null
-          ? OutlinedButton(
-              onPressed: onPressed,
-              child: Text(translate(text), style: style),
-            )
-          : OutlinedButton.icon(
-              icon: icon,
-              onPressed: onPressed,
-              label: Text(translate(text), style: style),
-            );
+      return OutlinedButton(
+        onPressed: onPressed,
+        child: Text(translate(text), style: style),
+      );
     } else {
-      return icon == null
-          ? ElevatedButton(
-              style: ElevatedButton.styleFrom(elevation: 0).merge(buttonStyle),
-              onPressed: onPressed,
-              child: Text(translate(text), style: style),
-            )
-          : ElevatedButton.icon(
-              icon: icon,
-              style: ElevatedButton.styleFrom(elevation: 0).merge(buttonStyle),
-              onPressed: onPressed,
-              label: Text(translate(text), style: style),
-            );
+      return ElevatedButton(
+        style: ElevatedButton.styleFrom(elevation: 0).merge(buttonStyle),
+        onPressed: onPressed,
+        child: Text(translate(text), style: style),
+      );
     }
   } else {
     return TextButton(

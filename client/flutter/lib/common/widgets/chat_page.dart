@@ -6,6 +6,8 @@ import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../../mobile/pages/home_page.dart';
+import '../../nexdesk/strings.dart';
+import '../../nexdesk/theme.dart';
 
 enum ChatPageType {
   mobileMain,
@@ -106,28 +108,19 @@ class ChatPage extends StatelessWidget implements PageShape {
                     inputOptions: InputOptions(
                       focusNode: chatModel.inputNode,
                       textController: chatModel.textController,
-                      inputTextStyle: TextStyle(
-                          fontSize: 14,
-                          color: Theme.of(context).textTheme.titleLarge?.color),
+                      inputTextStyle: nxText(context, size: 13.5),
                       inputDecoration: InputDecoration(
                         isDense: true,
-                        hintText: translate('Write a message'),
-                        filled: true,
-                        fillColor: Theme.of(context).colorScheme.background,
-                        contentPadding: EdgeInsets.all(10),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10.0),
-                          borderSide: const BorderSide(
-                            width: 1,
-                            style: BorderStyle.solid,
-                          ),
-                        ),
+                        hintText: nxT('chat.hint'),
+                        filled: false,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 11),
                       ),
                       sendButtonBuilder: (send) => defaultSendButton(
                         padding:
                             EdgeInsets.symmetric(horizontal: 6, vertical: 0),
-                        color: MyTheme.accent,
-                        icon: Icons.send_rounded,
+                        color: NxColors.of(context).fg,
+                        icon: Icons.arrow_upward_rounded,
                       )(chatModel.isConnManager
                           ? () => chatModel.checkSend(send)
                           : send),
@@ -135,37 +128,39 @@ class ChatPage extends StatelessWidget implements PageShape {
                     messageOptions: MessageOptions(
                       showOtherUsersAvatar: false,
                       showOtherUsersName: false,
-                      textColor: Colors.white,
+                      textColor: NxColors.of(context).fg,
                       maxWidth: constraints.maxWidth * 0.7,
                       messageTextBuilder: (message, _, __) {
-                        final isOwnMessage = message.user.id.isBlank!;
+                        final isOwnMessage = message.user.id == chatModel.me.id;
+                        final c = NxColors.of(context);
+                        final fg = isOwnMessage ? c.primaryFg : c.fg;
                         return Column(
                           crossAxisAlignment: isOwnMessage
                               ? CrossAxisAlignment.end
                               : CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(message.text,
-                                style: TextStyle(color: Colors.white)),
+                                style: nxText(context,
+                                    size: 13.5, color: fg, height: 1.45)),
                             Text(
                               "${message.createdAt.hour}:${message.createdAt.minute.toString().padLeft(2, '0')}",
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 8,
-                              ),
+                              style: nxText(context,
+                                  size: 10.5, color: fg.withOpacity(0.6)),
                             ).marginOnly(top: 3),
                           ],
                         );
                       },
                       messageDecorationBuilder:
                           (message, previousMessage, nextMessage) {
-                        final isOwnMessage = message.user.id.isBlank!;
+                        final isOwnMessage = message.user.id == chatModel.me.id;
                         return defaultMessageDecoration(
-                          color:
-                              isOwnMessage ? MyTheme.accent : Colors.blueGrey,
-                          borderTopLeft: 8,
-                          borderTopRight: 8,
-                          borderBottomRight: isOwnMessage ? 2 : 8,
-                          borderBottomLeft: isOwnMessage ? 8 : 2,
+                          color: isOwnMessage
+                              ? NxColors.of(context).primary
+                              : NxColors.of(context).soft,
+                          borderTopLeft: 10,
+                          borderTopRight: 10,
+                          borderBottomRight: isOwnMessage ? 3 : 10,
+                          borderBottomLeft: isOwnMessage ? 10 : 3,
                         );
                       },
                     ),
